@@ -42,6 +42,7 @@ export async function POST(request: NextRequest) {
         const message = await claude.messages.create({
           model: 'claude-sonnet-4-5-20250929',
           max_tokens: 4096,
+          temperature: 0,
           messages: [
             {
               role: 'user',
