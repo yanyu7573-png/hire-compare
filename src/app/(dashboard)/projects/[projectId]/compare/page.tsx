@@ -89,7 +89,7 @@ export default function ComparePage() {
       if (format === 'pdf') {
         // Client-side PDF generation
         const { jsPDF } = await import('jspdf');
-        await import('jspdf-autotable');
+        const autoTable = (await import('jspdf-autotable')).default;
 
         const doc = new jsPDF({ orientation: 'landscape' });
 
@@ -135,7 +135,7 @@ export default function ComparePage() {
           ...scoredCandidates.map((s) => (s.candidate.highlights || []).join(', ')),
         ]);
 
-        (doc as any).autoTable({
+        autoTable(doc, {
           head: [headers],
           body,
           startY: 35,
@@ -167,8 +167,8 @@ export default function ComparePage() {
         URL.revokeObjectURL(url);
         toast.success('导出成功');
       }
-    } catch {
-      toast.error('导出失败');
+    } catch (err: any) {
+      toast.error('导出失败: ' + (err?.message || '未知错误'));
     }
   }
 
