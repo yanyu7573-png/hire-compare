@@ -87,19 +87,7 @@ export default function ComparePage() {
   async function handleExport(format: 'pdf' | 'excel') {
     try {
       if (format === 'pdf') {
-        // Client-side PDF generation
-        const { jsPDF } = await import('jspdf');
-        const autoTable = (await import('jspdf-autotable')).default;
-
-        const doc = new jsPDF({ orientation: 'landscape' });
-
-        // Title
-        doc.setFontSize(18);
-        doc.text(`HireCompare - ${project?.name || ''}`, 14, 20);
-        doc.setFontSize(10);
-        doc.text(`Generated: ${new Date().toLocaleDateString('zh-CN')}`, 14, 28);
-
-        // Prepare scored candidates
+        // Use browser print to generate PDF (supports Chinese natively)
         const scoredCandidates = candidates
           .filter((c) => c.ai_scores)
           .map((c) => {
@@ -109,43 +97,46 @@ export default function ComparePage() {
           })
           .sort((a, b) => b.weighted - a.weighted);
 
-        const headers = [
-          'Dimension',
-          ...scoredCandidates.map(
-            (s) => (s.candidate.parsed_data as any)?.name || s.candidate.file_name
-          ),
-        ];
-
-        const body: (string | number)[][] = [];
-
-        body.push([
-          'Weighted Total',
-          ...scoredCandidates.map((s) => Math.round(s.weighted)),
-        ]);
-
-        for (const key of DIMENSION_KEYS) {
-          body.push([
-            DIMENSION_LABELS[key],
-            ...scoredCandidates.map((s) => s.scores[key]?.toString() || '-'),
-          ]);
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) {
+          throw new Error('浏览器阻止了弹窗，请允许弹窗后重试');
         }
 
-        body.push([
-          'Highlights',
-          ...scoredCandidates.map((s) => (s.candidate.highlights || []).join(', ')),
-        ]);
+        const html = `<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>对比报告 - ${project?.name || ''}</title>
+<style>
+  body { font-family: -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif; padding: 20px; color: #333; }
+  h1 { font-size: 20px; margin-bottom: 4px; }
+  .subtitle { color: #666; font-size: 12px; margin-bottom: 20px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { background: #3b82f6; color: white; padding: 8px 6px; text-align: left; }
+  td { padding: 6px; border-bottom: 1px solid #e5e7eb; }
+  tr:nth-child(even) { background: #f5f7fa; }
+  .score-high { color: #16a34a; font-weight: bold; }
+  .score-mid { color: #2563eb; }
+  .score-low { color: #ea580c; }
+  .total-row { font-weight: bold; background: #eff6ff !important; }
+  @media print { body { padding: 0; } }
+</style></head><body>
+<h1>HireCompare - ${project?.name || ''}</h1>
+<p class="subtitle">生成时间：${new Date().toLocaleString('zh-CN')} | 候选人数：${scoredCandidates.length}</p>
+<table>
+<thead><tr><th>维度</th>${scoredCandidates.map(s => `<th>${(s.candidate.parsed_data as any)?.name || s.candidate.file_name}</th>`).join('')}</tr></thead>
+<tbody>
+<tr class="total-row"><td>加权总分</td>${scoredCandidates.map(s => `<td>${Math.round(s.weighted)}</td>`).join('')}</tr>
+${DIMENSION_KEYS.map(key => `<tr><td>${DIMENSION_LABELS[key]}</td>${scoredCandidates.map(s => {
+          const v = s.scores[key];
+          const cls = v >= 85 ? 'score-high' : v >= 70 ? 'score-mid' : v >= 50 ? 'score-low' : '';
+          return `<td class="${cls}">${v ?? '-'}</td>`;
+        }).join('')}</tr>`).join('\n')}
+<tr><td>亮点</td>${scoredCandidates.map(s => `<td>${(s.candidate.highlights || []).join('、')}</td>`).join('')}</tr>
+</tbody></table>
+<script>window.onload = function() { window.print(); }</script>
+</body></html>`;
 
-        autoTable(doc, {
-          head: [headers],
-          body,
-          startY: 35,
-          styles: { fontSize: 8, cellPadding: 3 },
-          headStyles: { fillColor: [59, 130, 246] },
-          alternateRowStyles: { fillColor: [245, 247, 250] },
-        });
-
-        doc.save(`对比报告_${project?.name || 'report'}.pdf`);
-        toast.success('导出成功');
+        printWindow.document.write(html);
+        printWindow.document.close();
+        toast.success('导出成功，请在打印对话框中选择"另存为PDF"');
       } else {
         // Excel still via server API
         const res = await fetch(`/api/export/excel`, {
