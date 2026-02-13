@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { FolderOpen, Settings, CreditCard, Menu, Sparkles } from 'lucide-react';
+import { FolderOpen, Settings, CreditCard, Menu } from 'lucide-react';
+import { LogoIcon } from '@/components/logo';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
@@ -45,9 +46,7 @@ function NavLinks({ onClose }: { onClose?: () => void }) {
 function Logo() {
   return (
     <Link href="/projects" className="flex items-center gap-2.5">
-      <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center shadow-sm">
-        <Sparkles className="h-4 w-4 text-white" />
-      </div>
+      <LogoIcon className="h-8 w-8" />
       <span className="text-base font-bold tracking-tight text-gray-900">HireCompare</span>
     </Link>
   );

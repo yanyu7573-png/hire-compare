@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Upload, BarChart3, Download, Zap, Shield, Users, ArrowRight, Check, Sparkles } from 'lucide-react';
+import { Upload, BarChart3, Download, Zap, Shield, Users, ArrowRight, Check } from 'lucide-react';
+import { LogoIcon } from '@/components/logo';
 
 const features = [
   {
@@ -61,9 +62,7 @@ export default function LandingPage() {
       <header className="sticky top-0 z-50 bg-white/80 backdrop-blur-lg border-b border-gray-100">
         <div className="max-w-6xl mx-auto flex items-center justify-between h-16 px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center">
-              <Sparkles className="h-4 w-4 text-white" />
-            </div>
+            <LogoIcon className="h-8 w-8" />
             <span className="text-lg font-bold tracking-tight">HireCompare</span>
           </Link>
           <div className="flex items-center gap-2">
@@ -228,9 +227,7 @@ export default function LandingPage() {
       <footer className="border-t border-gray-100 py-10 px-6 bg-white">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <div className="h-6 w-6 rounded-md bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center">
-              <Sparkles className="h-3 w-3 text-white" />
-            </div>
+            <LogoIcon className="h-6 w-6" />
             <span className="text-sm font-semibold text-gray-700">HireCompare</span>
           </div>
           <p className="text-sm text-gray-400">&copy; 2026 HireCompare. All rights reserved.</p>

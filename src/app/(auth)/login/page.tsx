@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Sparkles } from 'lucide-react';
+import { LogoIcon } from '@/components/logo';
 import { toast } from 'sonner';
 
 export default function LoginPage() {
@@ -39,9 +39,7 @@ export default function LoginPage() {
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
           <Link href="/" className="inline-flex items-center gap-2.5 mb-6">
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
-              <Sparkles className="h-5 w-5 text-white" />
-            </div>
+            <LogoIcon className="h-10 w-10" />
           </Link>
           <h1 className="text-2xl font-bold text-gray-900">欢迎回来</h1>
           <p className="text-sm text-gray-400 mt-1.5">登录你的 HireCompare 账号</p>
