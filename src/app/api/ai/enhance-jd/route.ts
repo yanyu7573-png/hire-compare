@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
       temperature: 0,
       tools: [
         {
-          type: 'web_search' as any,
+          type: 'web_search_20250305' as any,
           name: 'web_search',
         },
       ],
