@@ -1,7 +1,3 @@
-// @ts-expect-error pdf-parse types
-import pdfParse from 'pdf-parse';
-import mammoth from 'mammoth';
-
 export async function extractTextFromFile(
   buffer: Buffer,
   fileType: string
@@ -23,11 +19,15 @@ export async function extractTextFromFile(
 }
 
 async function extractFromPDF(buffer: Buffer): Promise<string> {
+  // Dynamic import to avoid pdf-parse test file loading issue on Vercel
+  // @ts-expect-error pdf-parse types
+  const pdfParse = (await import('pdf-parse')).default;
   const data = await pdfParse(buffer);
   return data.text.trim();
 }
 
 async function extractFromWord(buffer: Buffer): Promise<string> {
+  const mammoth = (await import('mammoth')).default;
   const result = await mammoth.extractRawText({ buffer });
   return result.value.trim();
 }
