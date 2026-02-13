@@ -4,6 +4,8 @@ import { extractTextFromFile } from '@/lib/parsers';
 import { getClaudeClient } from '@/lib/claude/client';
 import { PARSE_RESUME_PROMPT } from '@/lib/claude/prompts';
 
+export const maxDuration = 60; // Vercel timeout: 60s (Hobby plan max)
+
 export async function POST(request: NextRequest) {
   try {
     const formData = await request.formData();
