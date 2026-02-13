@@ -1,0 +1,79 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { getClaudeClient } from '@/lib/claude/client';
+import { buildScorePrompt } from '@/lib/claude/prompts';
+
+export async function POST(request: NextRequest) {
+  try {
+    const { candidateIds, projectId } = await request.json();
+
+    if (!candidateIds?.length || !projectId) {
+      return NextResponse.json({ error: '缺少参数' }, { status: 400 });
+    }
+
+    const supabase = createAdminClient();
+    const { data: project } = await supabase
+      .from('projects')
+      .select('job_description')
+      .eq('id', projectId)
+      .single();
+
+    if (!project?.job_description) {
+      return NextResponse.json({ error: '请先添加职位描述' }, { status: 400 });
+    }
+
+    const { data: candidates } = await supabase
+      .from('candidates')
+      .select('*')
+      .in('id', candidateIds)
+      .is('ai_scores', null);
+
+    if (!candidates?.length) {
+      return NextResponse.json({ message: '所有候选人已评分' });
+    }
+
+    const claude = getClaudeClient();
+    const results = [];
+
+    for (const candidate of candidates) {
+      try {
+        await supabase.from('candidates').update({ status: 'scoring' }).eq('id', candidate.id);
+
+        const message = await claude.messages.create({
+          model: 'claude-sonnet-4-5-20250929',
+          max_tokens: 4096,
+          messages: [
+            {
+              role: 'user',
+              content: buildScorePrompt(project.job_description) + JSON.stringify(candidate.parsed_data),
+            },
+          ],
+        });
+
+        const text = message.content[0].type === 'text' ? message.content[0].text : '';
+        const jsonMatch = text.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          const scoreData = JSON.parse(jsonMatch[0]);
+          await supabase.from('candidates').update({
+            ai_scores: scoreData.scores,
+            ai_score_reasons: scoreData.reasons,
+            ai_summary: scoreData.summary,
+            highlights: scoreData.highlights || [],
+            status: 'ready',
+          }).eq('id', candidate.id);
+          results.push({ id: candidate.id, success: true });
+        }
+      } catch (err: any) {
+        await supabase.from('candidates').update({
+          status: 'error',
+          error_message: err.message,
+        }).eq('id', candidate.id);
+        results.push({ id: candidate.id, success: false, error: err.message });
+      }
+    }
+
+    return NextResponse.json({ results });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
