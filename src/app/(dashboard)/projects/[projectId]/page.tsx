@@ -7,8 +7,9 @@ import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Upload, BarChart3, Users, ArrowLeft, FileText, Trash2 } from 'lucide-react';
-import type { Project, Candidate } from '@/types';
+import { Textarea } from '@/components/ui/textarea';
+import { Upload, BarChart3, Users, ArrowLeft, FileText, Trash2, Pencil, Search, Sparkles, Undo2, Check, ChevronDown, ChevronUp, X, Save } from 'lucide-react';
+import type { Project, Candidate, DimensionWeights } from '@/types';
 import { toast } from 'sonner';
 
 export default function ProjectDetailPage() {
@@ -18,14 +19,32 @@ export default function ProjectDetailPage() {
   const [loading, setLoading] = useState(true);
   const supabase = createClient();
 
+  // JD editing states
+  const [editingJD, setEditingJD] = useState(false);
+  const [editJDText, setEditJDText] = useState('');
+  const [savingJD, setSavingJD] = useState(false);
+
+  // AI enhance states
+  const [enhancing, setEnhancing] = useState(false);
+  const [enhancedMode, setEnhancedMode] = useState(false);
+  const [industryInsights, setIndustryInsights] = useState('');
+  const [suggestedWeights, setSuggestedWeights] = useState<DimensionWeights | null>(null);
+  const [originalJd, setOriginalJd] = useState('');
+  const [insightsExpanded, setInsightsExpanded] = useState(false);
+
   useEffect(() => {
     async function load() {
       const [projectRes, candidatesRes] = await Promise.all([
         supabase.from('projects').select('*').eq('id', projectId).single(),
         supabase.from('candidates').select('*').eq('project_id', projectId).order('created_at'),
       ]);
-      setProject(projectRes.data as Project | null);
+      const p = projectRes.data as Project | null;
+      setProject(p);
       setCandidates((candidatesRes.data as Candidate[]) || []);
+      if (p) {
+        setEnhancedMode(p.jd_enhanced || false);
+        setIndustryInsights(p.jd_industry_insights || '');
+      }
       setLoading(false);
     }
     load();
@@ -39,6 +58,126 @@ export default function ProjectDetailPage() {
     }
     setCandidates((prev) => prev.filter((c) => c.id !== candidateId));
     toast.success('已删除候选人');
+  }
+
+  function startEditJD() {
+    setEditJDText(project?.job_description || '');
+    setEditingJD(true);
+  }
+
+  function cancelEditJD() {
+    setEditingJD(false);
+    setEditJDText('');
+    // Reset enhance states if not saved
+    if (!project?.jd_enhanced) {
+      setEnhancedMode(false);
+      setSuggestedWeights(null);
+      setIndustryInsights('');
+    }
+  }
+
+  async function handleEnhanceJD() {
+    const text = editingJD ? editJDText : project?.job_description;
+    if (!text?.trim()) {
+      toast.error('请先输入职位描述');
+      return;
+    }
+
+    if (!editingJD) {
+      setEditJDText(text);
+      setEditingJD(true);
+    }
+
+    setEnhancing(true);
+    setOriginalJd(editingJD ? editJDText : text);
+
+    try {
+      const res = await fetch('/api/ai/enhance-jd', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jd_text: editingJD ? editJDText : text }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'AI 优化失败');
+      }
+
+      const data = await res.json();
+      setEditJDText(data.enhanced_jd);
+      setSuggestedWeights(data.suggested_weights);
+      setIndustryInsights(data.industry_insights);
+      setEnhancedMode(true);
+      toast.success('JD 优化完成');
+    } catch (error: any) {
+      toast.error('AI 优化失败', { description: error.message });
+    } finally {
+      setEnhancing(false);
+    }
+  }
+
+  function handleRestoreOriginal() {
+    setEditJDText(originalJd);
+    setEnhancedMode(project?.jd_enhanced || false);
+    setIndustryInsights(project?.jd_industry_insights || '');
+    setSuggestedWeights(null);
+    setOriginalJd('');
+  }
+
+  async function handleSaveJD() {
+    if (!project) return;
+    setSavingJD(true);
+
+    try {
+      // Re-parse JD
+      let jdParsed = project.jd_parsed;
+      try {
+        const res = await fetch('/api/ai/compare', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'parse_jd', text: editJDText }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          jdParsed = data.parsed;
+        }
+      } catch {
+        // JD parsing failure is non-critical
+      }
+
+      const updateData: Record<string, any> = {
+        job_description: editJDText,
+        jd_parsed: jdParsed,
+        jd_enhanced: enhancedMode,
+        jd_industry_insights: enhancedMode ? industryInsights : null,
+      };
+
+      if (suggestedWeights) {
+        updateData.dimension_weights = suggestedWeights;
+      }
+
+      const { error } = await supabase
+        .from('projects')
+        .update(updateData)
+        .eq('id', project.id);
+
+      if (error) throw error;
+
+      setProject({
+        ...project,
+        job_description: editJDText,
+        jd_parsed: jdParsed,
+        jd_enhanced: enhancedMode,
+        jd_industry_insights: enhancedMode ? industryInsights : null,
+        dimension_weights: suggestedWeights || project.dimension_weights,
+      });
+      setEditingJD(false);
+      toast.success('职位描述已更新');
+    } catch (error: any) {
+      toast.error('保存失败', { description: error.message });
+    } finally {
+      setSavingJD(false);
+    }
   }
 
   if (loading) {
@@ -91,6 +230,126 @@ export default function ProjectDetailPage() {
           )}
         </div>
       </div>
+
+      {/* JD Section — always visible */}
+      <Card className="mb-6">
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-base">职位描述</CardTitle>
+            {!editingJD && project.job_description && (
+              <Button variant="ghost" size="sm" onClick={startEditJD}>
+                <Pencil className="h-4 w-4 mr-1" />
+                编辑
+              </Button>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          {/* Enhanced badge */}
+          {enhancedMode && (
+            <div className="rounded-md bg-blue-50 border border-blue-200 p-3 mb-3">
+              <div
+                className="flex items-center justify-between cursor-pointer"
+                onClick={() => setInsightsExpanded(!insightsExpanded)}
+              >
+                <div className="flex items-center gap-2 text-blue-700 text-sm font-medium">
+                  <Check className="h-4 w-4" />
+                  已通过 AI 搜索行业顶级标准优化
+                </div>
+                {insightsExpanded ? (
+                  <ChevronUp className="h-4 w-4 text-blue-500" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 text-blue-500" />
+                )}
+              </div>
+              {insightsExpanded && industryInsights && (
+                <p className="mt-2 text-sm text-blue-600 border-t border-blue-200 pt-2">
+                  {industryInsights}
+                </p>
+              )}
+            </div>
+          )}
+
+          {editingJD ? (
+            <div className="space-y-3">
+              <Textarea
+                value={editJDText}
+                onChange={(e) => setEditJDText(e.target.value)}
+                rows={12}
+              />
+              <div className="flex items-center gap-2 flex-wrap">
+                <Button size="sm" onClick={handleSaveJD} disabled={savingJD || enhancing}>
+                  <Save className="h-4 w-4 mr-1" />
+                  {savingJD ? '保存中...' : '保存'}
+                </Button>
+                <Button variant="ghost" size="sm" onClick={cancelEditJD} disabled={savingJD}>
+                  <X className="h-4 w-4 mr-1" />
+                  取消
+                </Button>
+                <button
+                  type="button"
+                  onClick={handleEnhanceJD}
+                  disabled={enhancing || !editJDText.trim()}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 hover:from-blue-600 hover:via-indigo-600 hover:to-purple-600 shadow-md hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {enhancing ? (
+                    <>
+                      <Search className="h-4 w-4 animate-spin" />
+                      正在搜索行业信息并优化...
+                    </>
+                  ) : (
+                    <>
+                      <Search className="h-4 w-4" />
+                      <Sparkles className="h-4 w-4" />
+                      AI 智能优化
+                    </>
+                  )}
+                </button>
+                {originalJd && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleRestoreOriginal}
+                    className="text-blue-600"
+                  >
+                    <Undo2 className="h-4 w-4 mr-1" />
+                    恢复原始
+                  </Button>
+                )}
+              </div>
+            </div>
+          ) : project.job_description ? (
+            <p className="text-sm text-gray-700 whitespace-pre-wrap">
+              {project.job_description}
+            </p>
+          ) : (
+            <p className="text-sm text-gray-400 mb-3">暂未设置职位描述</p>
+          )}
+
+          {/* Prominent AI Enhance CTA — shown when not editing */}
+          {!editingJD && (
+            <button
+              type="button"
+              onClick={handleEnhanceJD}
+              disabled={enhancing}
+              className="mt-4 w-full flex items-center justify-center gap-3 px-6 py-4 rounded-xl text-base font-bold text-white bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 hover:from-blue-600 hover:via-indigo-600 hover:to-purple-700 shadow-lg hover:shadow-xl transition-all disabled:opacity-60 disabled:cursor-not-allowed ring-2 ring-indigo-200 hover:ring-indigo-300"
+            >
+              {enhancing ? (
+                <>
+                  <Search className="h-5 w-5 animate-spin" />
+                  <span>正在搜索行业信息并优化...</span>
+                </>
+              ) : (
+                <>
+                  <Search className="h-5 w-5" />
+                  <Sparkles className="h-5 w-5" />
+                  <span>AI 智能优化 JD + 自动调整权重</span>
+                </>
+              )}
+            </button>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Stats */}
       <div className="grid grid-cols-3 gap-4 mb-6">

@@ -9,8 +9,9 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { ArrowLeft, Sparkles } from 'lucide-react';
+import { ArrowLeft, Sparkles, Search, Undo2, ChevronDown, ChevronUp, Check } from 'lucide-react';
 import Link from 'next/link';
+import type { DimensionWeights } from '@/types';
 
 export default function NewProjectPage() {
   const [name, setName] = useState('');
@@ -18,8 +19,60 @@ export default function NewProjectPage() {
   const [jobDescription, setJobDescription] = useState('');
   const [loading, setLoading] = useState(false);
   const [parsingJD, setParsingJD] = useState(false);
+
+  // AI enhance states
+  const [enhancing, setEnhancing] = useState(false);
+  const [enhancedMode, setEnhancedMode] = useState(false);
+  const [industryInsights, setIndustryInsights] = useState('');
+  const [suggestedWeights, setSuggestedWeights] = useState<DimensionWeights | null>(null);
+  const [originalJd, setOriginalJd] = useState('');
+  const [insightsExpanded, setInsightsExpanded] = useState(false);
+
   const router = useRouter();
   const supabase = createClient();
+
+  async function handleEnhanceJD() {
+    if (!jobDescription.trim()) {
+      toast.error('请先输入职位描述');
+      return;
+    }
+
+    setEnhancing(true);
+    setOriginalJd(jobDescription);
+
+    try {
+      const res = await fetch('/api/ai/enhance-jd', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jd_text: jobDescription }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'AI 优化失败');
+      }
+
+      const data = await res.json();
+      setJobDescription(data.enhanced_jd);
+      setSuggestedWeights(data.suggested_weights);
+      setIndustryInsights(data.industry_insights);
+      setEnhancedMode(true);
+      toast.success('JD 优化完成');
+    } catch (error: any) {
+      toast.error('AI 优化失败', { description: error.message });
+    } finally {
+      setEnhancing(false);
+    }
+  }
+
+  function handleRestoreOriginal() {
+    setJobDescription(originalJd);
+    setEnhancedMode(false);
+    setSuggestedWeights(null);
+    setIndustryInsights('');
+    setOriginalJd('');
+    setInsightsExpanded(false);
+  }
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -28,6 +81,7 @@ export default function NewProjectPage() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
       toast.error('请先登录');
+      setLoading(false);
       return;
     }
 
@@ -50,15 +104,23 @@ export default function NewProjectPage() {
       setParsingJD(false);
     }
 
+    const insertData: Record<string, any> = {
+      user_id: user.id,
+      name,
+      description: description || null,
+      job_description: jobDescription || null,
+      jd_parsed: jdParsed,
+      jd_enhanced: enhancedMode,
+      jd_industry_insights: enhancedMode ? industryInsights : null,
+    };
+
+    if (suggestedWeights) {
+      insertData.dimension_weights = suggestedWeights;
+    }
+
     const { data, error } = await supabase
       .from('projects')
-      .insert({
-        user_id: user.id,
-        name,
-        description: description || null,
-        job_description: jobDescription || null,
-        jd_parsed: jdParsed,
-      })
+      .insert(insertData)
       .select()
       .single();
 
@@ -111,17 +173,77 @@ export default function NewProjectPage() {
             <div className="space-y-2">
               <Label htmlFor="jd">
                 职位描述 (JD)
-                <span className="text-gray-400 text-xs ml-2">粘贴JD，AI将自动解析</span>
+                <span className="text-gray-400 text-xs ml-2">输入简短描述即可，AI 可智能优化</span>
               </Label>
+
+              {/* AI Enhanced badge */}
+              {enhancedMode && (
+                <div className="rounded-md bg-blue-50 border border-blue-200 p-3">
+                  <div
+                    className="flex items-center justify-between cursor-pointer"
+                    onClick={() => setInsightsExpanded(!insightsExpanded)}
+                  >
+                    <div className="flex items-center gap-2 text-blue-700 text-sm font-medium">
+                      <Check className="h-4 w-4" />
+                      已通过 AI 搜索行业顶级标准优化
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleRestoreOriginal();
+                        }}
+                        className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1"
+                      >
+                        <Undo2 className="h-3 w-3" />
+                        恢复原始
+                      </button>
+                      {insightsExpanded ? (
+                        <ChevronUp className="h-4 w-4 text-blue-500" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 text-blue-500" />
+                      )}
+                    </div>
+                  </div>
+                  {insightsExpanded && industryInsights && (
+                    <p className="mt-2 text-sm text-blue-600 border-t border-blue-200 pt-2">
+                      {industryInsights}
+                    </p>
+                  )}
+                </div>
+              )}
+
               <Textarea
                 id="jd"
-                placeholder="粘贴完整的职位描述..."
+                placeholder={'粘贴完整的职位描述，或输入简短描述（如"招一个神经外科主任医师"），然后点击 AI 智能优化...'}
                 value={jobDescription}
                 onChange={(e) => setJobDescription(e.target.value)}
-                rows={8}
+                rows={enhancedMode ? 12 : 8}
               />
+
+              {/* AI Enhance button — prominent CTA */}
+              <button
+                type="button"
+                onClick={handleEnhanceJD}
+                disabled={enhancing || !jobDescription.trim()}
+                className="w-full flex items-center justify-center gap-3 px-6 py-4 rounded-xl text-base font-bold text-white bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 hover:from-blue-600 hover:via-indigo-600 hover:to-purple-700 shadow-lg hover:shadow-xl transition-all disabled:opacity-40 disabled:cursor-not-allowed ring-2 ring-indigo-200 hover:ring-indigo-300"
+              >
+                {enhancing ? (
+                  <>
+                    <Search className="h-5 w-5 animate-spin" />
+                    <span>正在搜索行业信息并优化...</span>
+                  </>
+                ) : (
+                  <>
+                    <Search className="h-5 w-5" />
+                    <Sparkles className="h-5 w-5" />
+                    <span>AI 智能优化 JD + 自动调整权重</span>
+                  </>
+                )}
+              </button>
             </div>
-            <Button type="submit" disabled={loading || !name.trim()}>
+            <Button type="submit" disabled={loading || !name.trim() || enhancing}>
               {parsingJD ? (
                 <>
                   <Sparkles className="h-4 w-4 mr-2 animate-pulse" />

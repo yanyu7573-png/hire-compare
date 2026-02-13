@@ -30,6 +30,8 @@ export interface Project {
   job_description: string | null;
   jd_parsed: JDParsed | null;
   dimension_weights: DimensionWeights;
+  jd_enhanced: boolean;
+  jd_industry_insights: string | null;
   created_at: string;
   updated_at: string;
 }
