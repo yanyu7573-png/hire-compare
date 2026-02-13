@@ -85,24 +85,89 @@ export default function ComparePage() {
 
   async function handleExport(format: 'pdf' | 'excel') {
     try {
-      const res = await fetch(`/api/export/${format}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId, weights }),
-      });
+      if (format === 'pdf') {
+        // Client-side PDF generation
+        const { jsPDF } = await import('jspdf');
+        await import('jspdf-autotable');
+        const { calculateWeightedScore } = await import('@/lib/constants');
+        const { DIMENSION_KEYS, DIMENSION_LABELS } = await import('@/types');
 
-      if (!res.ok) throw new Error('导出失败');
+        const doc = new jsPDF({ orientation: 'landscape' });
 
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `对比报告_${project?.name || 'report'}.${format === 'pdf' ? 'pdf' : 'xlsx'}`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      toast.success('导出成功');
+        // Title
+        doc.setFontSize(18);
+        doc.text(`HireCompare - ${project?.name || ''}`, 14, 20);
+        doc.setFontSize(10);
+        doc.text(`Generated: ${new Date().toLocaleDateString('zh-CN')}`, 14, 28);
+
+        // Prepare scored candidates
+        const scoredCandidates = candidates
+          .filter((c) => c.ai_scores)
+          .map((c) => {
+            const scores = c.ai_scores as unknown as Record<string, number>;
+            const weighted = calculateWeightedScore(scores as any, weights);
+            return { candidate: c, scores, weighted };
+          })
+          .sort((a, b) => b.weighted - a.weighted);
+
+        const headers = [
+          'Dimension',
+          ...scoredCandidates.map(
+            (s) => (s.candidate.parsed_data as any)?.name || s.candidate.file_name
+          ),
+        ];
+
+        const body: (string | number)[][] = [];
+
+        body.push([
+          'Weighted Total',
+          ...scoredCandidates.map((s) => Math.round(s.weighted)),
+        ]);
+
+        for (const key of DIMENSION_KEYS) {
+          body.push([
+            DIMENSION_LABELS[key],
+            ...scoredCandidates.map((s) => s.scores[key]?.toString() || '-'),
+          ]);
+        }
+
+        body.push([
+          'Highlights',
+          ...scoredCandidates.map((s) => (s.candidate.highlights || []).join(', ')),
+        ]);
+
+        (doc as any).autoTable({
+          head: [headers],
+          body,
+          startY: 35,
+          styles: { fontSize: 8, cellPadding: 3 },
+          headStyles: { fillColor: [59, 130, 246] },
+          alternateRowStyles: { fillColor: [245, 247, 250] },
+        });
+
+        doc.save(`对比报告_${project?.name || 'report'}.pdf`);
+        toast.success('导出成功');
+      } else {
+        // Excel still via server API
+        const res = await fetch(`/api/export/excel`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ projectId, weights }),
+        });
+
+        if (!res.ok) throw new Error('导出失败');
+
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `对比报告_${project?.name || 'report'}.xlsx`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        toast.success('导出成功');
+      }
     } catch {
       toast.error('导出失败');
     }
