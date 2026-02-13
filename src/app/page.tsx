@@ -1,159 +1,239 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { LayoutDashboard, Upload, BarChart3, Download, Zap, Shield, Users } from 'lucide-react';
+import { Upload, BarChart3, Download, Zap, Shield, Users, ArrowRight, Check, Sparkles } from 'lucide-react';
 
 const features = [
   {
     icon: Upload,
     title: '批量上传',
-    description: '支持PDF和Word格式，一键上传多份简历，AI自动解析提取关键信息',
+    description: '支持PDF和Word格式，拖拽上传多份简历，AI自动解析提取关键信息',
+    gradient: 'from-blue-500 to-cyan-400',
   },
   {
     icon: BarChart3,
     title: '智能对比',
     description: '多维度可视化对比表格，自定义权重评分，一目了然找到最佳候选人',
+    gradient: 'from-violet-500 to-purple-400',
   },
   {
     icon: Zap,
-    title: 'AI评分',
-    description: '基于Claude AI的智能评分系统，结合职位描述精准匹配候选人',
+    title: 'AI 评分',
+    description: '基于Claude AI的智能评分系统，结合职位描述精准匹配候选人能力',
+    gradient: 'from-amber-500 to-orange-400',
   },
   {
     icon: Download,
     title: '导出报告',
-    description: '一键导出PDF或Excel报告，方便团队共享和归档',
+    description: '一键导出PDF或Excel报告，方便团队共享决策和归档备查',
+    gradient: 'from-emerald-500 to-green-400',
   },
   {
     icon: Shield,
     title: '数据安全',
-    description: '所有数据加密存储，严格的权限控制，保护候选人隐私',
+    description: '所有数据加密存储，严格的行级权限控制，保护候选人隐私',
+    gradient: 'from-slate-500 to-gray-400',
   },
   {
     icon: Users,
     title: '网络调研',
-    description: 'Pro版支持自动调研候选人公开信息，全方位了解候选人',
+    description: '专业版支持自动调研候选人公开信息，全方位了解候选人背景',
+    gradient: 'from-pink-500 to-rose-400',
   },
 ];
 
 const plans = [
-  { name: '免费版', price: '¥0', period: '/月', features: ['10个候选人额度', 'AI解析评分', '基础对比表格', '不限项目数'], highlight: false },
-  { name: '基础版', price: '¥29', period: '/月', features: ['50个候选人额度', '自定义权重', '导出PDF/Excel', '不限项目数'], highlight: false },
-  { name: '专业版', price: '¥79', period: '/月', features: ['200个候选人额度', '网络调研功能', '全部功能解锁', '不限项目数'], highlight: true },
-  { name: '企业版', price: '¥199', period: '/月', features: ['1000个候选人额度', '优先技术支持', '全部功能解锁', '定制化服务'], highlight: false },
+  { name: '免费版', price: '0', features: ['10 个候选人额度', 'AI 解析评分', '基础对比表格', '不限项目数'], highlight: false },
+  { name: '基础版', price: '29', features: ['50 个候选人额度', '自定义权重', '导出 PDF / Excel', '不限项目数'], highlight: false },
+  { name: '专业版', price: '79', features: ['200 个候选人额度', '网络调研功能', '全部功能解锁', '优先技术支持'], highlight: true },
+  { name: '企业版', price: '199', features: ['1000 个候选人额度', '定制化服务', '全部功能解锁', '专属技术支持'], highlight: false },
+];
+
+const steps = [
+  { step: '01', title: '创建项目', desc: '粘贴职位描述，AI自动提取关键需求' },
+  { step: '02', title: '上传简历', desc: '拖拽上传PDF/Word简历，支持批量处理' },
+  { step: '03', title: '查看对比', desc: '多维度评分表格，调整权重实时排序' },
 ];
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-[#fafbfc]">
       {/* Header */}
-      <header className="border-b">
-        <div className="max-w-6xl mx-auto flex items-center justify-between h-16 px-4">
+      <header className="sticky top-0 z-50 bg-white/80 backdrop-blur-lg border-b border-gray-100">
+        <div className="max-w-6xl mx-auto flex items-center justify-between h-16 px-6">
+          <Link href="/" className="flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center">
+              <Sparkles className="h-4 w-4 text-white" />
+            </div>
+            <span className="text-lg font-bold tracking-tight">HireCompare</span>
+          </Link>
           <div className="flex items-center gap-2">
-            <LayoutDashboard className="h-6 w-6 text-blue-600" />
-            <span className="text-xl font-bold">HireCompare</span>
-          </div>
-          <div className="flex items-center gap-3">
             <Link href="/login">
-              <Button variant="ghost">登录</Button>
+              <Button variant="ghost" className="text-gray-600 hover:text-gray-900">
+                登录
+              </Button>
             </Link>
             <Link href="/register">
-              <Button>免费开始</Button>
+              <Button className="bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-700 hover:to-cyan-600 text-white shadow-sm">
+                免费开始
+              </Button>
             </Link>
           </div>
         </div>
       </header>
 
       {/* Hero */}
-      <section className="py-20 px-4">
-        <div className="max-w-4xl mx-auto text-center">
-          <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-6">
-            AI驱动的简历对比分析平台
+      <section className="relative overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-b from-blue-50/80 via-transparent to-transparent" />
+        <div className="absolute top-20 left-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-blue-400/10 rounded-full blur-3xl" />
+        <div className="relative max-w-4xl mx-auto text-center px-6 pt-24 pb-20">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-50 text-blue-600 text-sm font-medium mb-8 border border-blue-100">
+            <Zap className="h-3.5 w-3.5" />
+            AI 驱动，智能高效
+          </div>
+          <h1 className="text-4xl md:text-[56px] font-extrabold text-gray-900 mb-6 leading-tight tracking-tight">
+            让简历筛选
+            <span className="bg-gradient-to-r from-blue-600 to-cyan-500 bg-clip-text text-transparent">
+              快 10 倍
+            </span>
           </h1>
-          <p className="text-xl text-gray-600 mb-8 max-w-2xl mx-auto">
-            上传简历，AI自动解析。多维度可视化对比，自定义权重评分，帮助HR快速找到最佳候选人。
+          <p className="text-lg md:text-xl text-gray-500 mb-10 max-w-2xl mx-auto leading-relaxed">
+            上传简历，AI 自动解析评分。多维度可视化对比，
+            <br className="hidden md:block" />
+            自定义权重排序，帮助你快速找到最佳候选人。
           </p>
-          <div className="flex gap-4 justify-center">
+          <div className="flex gap-3 justify-center">
             <Link href="/register">
-              <Button size="lg" className="text-base px-8">
+              <Button size="lg" className="bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-700 hover:to-cyan-600 text-white text-base px-8 h-12 shadow-lg shadow-blue-500/25">
                 免费开始使用
+                <ArrowRight className="h-4 w-4 ml-2" />
               </Button>
             </Link>
-            <Link href="#features">
-              <Button size="lg" variant="outline" className="text-base px-8">
-                了解更多
-              </Button>
-            </Link>
+          </div>
+          <p className="mt-4 text-sm text-gray-400">无需信用卡 &middot; 免费 10 个候选人额度</p>
+        </div>
+      </section>
+
+      {/* How it works */}
+      <section className="py-20 px-6">
+        <div className="max-w-4xl mx-auto">
+          <p className="text-sm font-semibold text-blue-600 text-center mb-3 tracking-wide uppercase">How it works</p>
+          <h2 className="text-3xl font-bold text-center mb-14 text-gray-900">三步完成候选人筛选</h2>
+          <div className="grid md:grid-cols-3 gap-8">
+            {steps.map((s) => (
+              <div key={s.step} className="text-center">
+                <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white text-lg font-bold mb-5 shadow-lg shadow-blue-500/20">
+                  {s.step}
+                </div>
+                <h3 className="text-lg font-semibold mb-2 text-gray-900">{s.title}</h3>
+                <p className="text-sm text-gray-500 leading-relaxed">{s.desc}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
       {/* Features */}
-      <section id="features" className="py-20 bg-gray-50 px-4">
+      <section id="features" className="py-20 px-6 bg-white">
         <div className="max-w-6xl mx-auto">
-          <h2 className="text-3xl font-bold text-center mb-12">核心功能</h2>
-          <div className="grid md:grid-cols-3 gap-6">
+          <p className="text-sm font-semibold text-blue-600 text-center mb-3 tracking-wide uppercase">Features</p>
+          <h2 className="text-3xl font-bold text-center mb-14 text-gray-900">强大而简洁的功能</h2>
+          <div className="grid md:grid-cols-3 gap-5">
             {features.map((feature) => (
-              <Card key={feature.title} className="border-0 shadow-sm">
-                <CardContent className="pt-6">
-                  <feature.icon className="h-10 w-10 text-blue-600 mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">{feature.title}</h3>
-                  <p className="text-gray-600 text-sm">{feature.description}</p>
-                </CardContent>
-              </Card>
+              <div
+                key={feature.title}
+                className="group p-6 rounded-2xl border border-gray-100 bg-white hover:shadow-lg hover:shadow-gray-100/80 hover:border-gray-200 transition-all duration-300"
+              >
+                <div className={`inline-flex items-center justify-center w-11 h-11 rounded-xl bg-gradient-to-br ${feature.gradient} mb-4`}>
+                  <feature.icon className="h-5 w-5 text-white" />
+                </div>
+                <h3 className="text-base font-semibold mb-2 text-gray-900">{feature.title}</h3>
+                <p className="text-sm text-gray-500 leading-relaxed">{feature.description}</p>
+              </div>
             ))}
           </div>
         </div>
       </section>
 
       {/* Pricing */}
-      <section id="pricing" className="py-20 px-4">
-        <div className="max-w-6xl mx-auto">
-          <h2 className="text-3xl font-bold text-center mb-12">选择适合您的套餐</h2>
-          <div className="grid md:grid-cols-4 gap-6">
+      <section id="pricing" className="py-20 px-6">
+        <div className="max-w-5xl mx-auto">
+          <p className="text-sm font-semibold text-blue-600 text-center mb-3 tracking-wide uppercase">Pricing</p>
+          <h2 className="text-3xl font-bold text-center mb-4 text-gray-900">选择适合你的套餐</h2>
+          <p className="text-center text-gray-500 mb-14">所有套餐均包含 AI 解析和对比功能</p>
+          <div className="grid md:grid-cols-4 gap-5">
             {plans.map((plan) => (
-              <Card
+              <div
                 key={plan.name}
-                className={plan.highlight ? 'border-blue-500 border-2 shadow-lg' : 'shadow-sm'}
+                className={`relative rounded-2xl p-6 transition-all duration-300 ${
+                  plan.highlight
+                    ? 'bg-gradient-to-b from-blue-600 to-blue-700 text-white shadow-xl shadow-blue-500/25 scale-[1.02]'
+                    : 'bg-white border border-gray-200 hover:shadow-lg hover:border-gray-300'
+                }`}
               >
-                <CardContent className="pt-6">
-                  {plan.highlight && (
-                    <span className="inline-block bg-blue-100 text-blue-700 text-xs font-medium px-2 py-1 rounded mb-3">
-                      最受欢迎
-                    </span>
-                  )}
-                  <h3 className="text-lg font-semibold">{plan.name}</h3>
-                  <div className="my-4">
-                    <span className="text-3xl font-bold">{plan.price}</span>
-                    <span className="text-gray-500">{plan.period}</span>
-                  </div>
-                  <ul className="space-y-2 mb-6">
-                    {plan.features.map((f) => (
-                      <li key={f} className="flex items-center text-sm text-gray-600">
-                        <span className="mr-2 text-green-500">&#10003;</span>
-                        {f}
-                      </li>
-                    ))}
-                  </ul>
-                  <Link href="/register">
-                    <Button
-                      className="w-full"
-                      variant={plan.highlight ? 'default' : 'outline'}
-                    >
-                      开始使用
-                    </Button>
-                  </Link>
-                </CardContent>
-              </Card>
+                {plan.highlight && (
+                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-amber-400 text-amber-900 text-xs font-bold px-3 py-1 rounded-full">
+                    推荐
+                  </span>
+                )}
+                <h3 className={`text-sm font-semibold ${plan.highlight ? 'text-blue-100' : 'text-gray-500'}`}>
+                  {plan.name}
+                </h3>
+                <div className="mt-3 mb-6">
+                  <span className="text-sm align-top">¥</span>
+                  <span className="text-4xl font-extrabold">{plan.price}</span>
+                  <span className={`text-sm ${plan.highlight ? 'text-blue-200' : 'text-gray-400'}`}>/月</span>
+                </div>
+                <ul className="space-y-3 mb-8">
+                  {plan.features.map((f) => (
+                    <li key={f} className="flex items-start gap-2.5 text-sm">
+                      <Check className={`h-4 w-4 mt-0.5 shrink-0 ${plan.highlight ? 'text-cyan-300' : 'text-blue-500'}`} />
+                      <span className={plan.highlight ? 'text-blue-50' : 'text-gray-600'}>{f}</span>
+                    </li>
+                  ))}
+                </ul>
+                <Link href="/register" className="block">
+                  <Button
+                    className={`w-full ${
+                      plan.highlight
+                        ? 'bg-white text-blue-600 hover:bg-blue-50'
+                        : 'bg-gray-900 text-white hover:bg-gray-800'
+                    }`}
+                  >
+                    开始使用
+                  </Button>
+                </Link>
+              </div>
             ))}
           </div>
         </div>
       </section>
 
+      {/* CTA */}
+      <section className="py-20 px-6">
+        <div className="max-w-3xl mx-auto text-center bg-gradient-to-r from-blue-600 to-cyan-500 rounded-3xl p-12 shadow-xl shadow-blue-500/20">
+          <h2 className="text-2xl md:text-3xl font-bold text-white mb-4">
+            准备好提升招聘效率了吗？
+          </h2>
+          <p className="text-blue-100 mb-8">免费注册，立即体验 AI 驱动的简历对比分析</p>
+          <Link href="/register">
+            <Button size="lg" className="bg-white text-blue-600 hover:bg-blue-50 text-base px-8 h-12 font-semibold shadow-lg">
+              免费开始使用
+              <ArrowRight className="h-4 w-4 ml-2" />
+            </Button>
+          </Link>
+        </div>
+      </section>
+
       {/* Footer */}
-      <footer className="border-t py-8 px-4">
-        <div className="max-w-6xl mx-auto text-center text-sm text-gray-500">
-          <p>&copy; 2024 HireCompare. All rights reserved.</p>
+      <footer className="border-t border-gray-100 py-10 px-6 bg-white">
+        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <div className="h-6 w-6 rounded-md bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center">
+              <Sparkles className="h-3 w-3 text-white" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">HireCompare</span>
+          </div>
+          <p className="text-sm text-gray-400">&copy; 2026 HireCompare. All rights reserved.</p>
         </div>
       </footer>
     </div>

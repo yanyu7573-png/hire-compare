@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { LogOut, Settings, User } from 'lucide-react';
+import { LogOut, Settings } from 'lucide-react';
 import { MobileNav } from './sidebar';
 import { UsageBadge } from './usage-badge';
 import { toast } from 'sonner';
@@ -37,40 +37,39 @@ export function Header({ email, fullName }: HeaderProps) {
     : email?.slice(0, 2).toUpperCase() ?? 'U';
 
   return (
-    <header className="flex h-14 items-center justify-between border-b bg-white px-4 md:px-6">
+    <header className="flex h-14 items-center justify-between border-b border-gray-100 bg-white/80 backdrop-blur-sm px-4 md:px-6">
       <div className="flex items-center gap-2">
         <MobileNav />
-        <h1 className="text-lg font-semibold md:hidden">HireCompare</h1>
       </div>
       <div className="flex items-center gap-3">
-      <UsageBadge />
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="relative h-8 w-8 rounded-full">
-            <Avatar className="h-8 w-8">
-              <AvatarFallback className="bg-blue-100 text-blue-700 text-xs">
-                {initials}
-              </AvatarFallback>
-            </Avatar>
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
-          <div className="px-2 py-1.5">
-            <p className="text-sm font-medium">{fullName || '用户'}</p>
-            <p className="text-xs text-gray-500">{email}</p>
-          </div>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => router.push('/settings')}>
-            <Settings className="mr-2 h-4 w-4" />
-            账号设置
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={handleSignOut}>
-            <LogOut className="mr-2 h-4 w-4" />
-            退出登录
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+        <UsageBadge />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" className="relative h-9 w-9 rounded-full p-0">
+              <Avatar className="h-9 w-9">
+                <AvatarFallback className="bg-gradient-to-br from-blue-500 to-cyan-400 text-white text-xs font-semibold">
+                  {initials}
+                </AvatarFallback>
+              </Avatar>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52 rounded-xl shadow-lg border-gray-100">
+            <div className="px-3 py-2.5">
+              <p className="text-sm font-semibold text-gray-900">{fullName || '用户'}</p>
+              <p className="text-xs text-gray-400 mt-0.5">{email}</p>
+            </div>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => router.push('/settings')} className="rounded-lg mx-1">
+              <Settings className="mr-2 h-4 w-4" />
+              账号设置
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={handleSignOut} className="rounded-lg mx-1 text-red-600 focus:text-red-600">
+              <LogOut className="mr-2 h-4 w-4" />
+              退出登录
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </header>
   );
