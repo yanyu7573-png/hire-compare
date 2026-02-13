@@ -116,8 +116,16 @@ export default function ComparePage() {
   .score-mid { color: #2563eb; }
   .score-low { color: #ea580c; }
   .total-row { font-weight: bold; background: #eff6ff !important; }
-  @media print { body { padding: 0; } }
+  .save-btn {
+    display: block; margin: 0 auto 24px; padding: 14px 48px;
+    font-size: 18px; font-weight: bold; color: white;
+    background: #3b82f6; border: none; border-radius: 8px;
+    cursor: pointer; box-shadow: 0 4px 12px rgba(59,130,246,0.4);
+  }
+  .save-btn:hover { background: #2563eb; }
+  @media print { .save-btn { display: none !important; } body { padding: 0; } }
 </style></head><body>
+<button class="save-btn" onclick="window.print()">保存为 PDF</button>
 <h1>HireCompare - ${project?.name || ''}</h1>
 <p class="subtitle">生成时间：${new Date().toLocaleString('zh-CN')} | 候选人数：${scoredCandidates.length}</p>
 <table>
@@ -131,12 +139,11 @@ ${DIMENSION_KEYS.map(key => `<tr><td>${DIMENSION_LABELS[key]}</td>${scoredCandid
         }).join('')}</tr>`).join('\n')}
 <tr><td>亮点</td>${scoredCandidates.map(s => `<td>${(s.candidate.highlights || []).join('、')}</td>`).join('')}</tr>
 </tbody></table>
-<script>window.onload = function() { window.print(); }</script>
 </body></html>`;
 
         printWindow.document.write(html);
         printWindow.document.close();
-        toast.success('导出成功，请在打印对话框中选择"另存为PDF"');
+        toast.success('请在新页面点击蓝色"保存为PDF"按钮');
       } else {
         // Excel still via server API
         const res = await fetch(`/api/export/excel`, {
