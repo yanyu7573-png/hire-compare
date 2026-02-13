@@ -10,7 +10,8 @@ import { ComparisonTable } from '@/components/comparison/comparison-table';
 import { WeightSliders } from '@/components/comparison/weight-sliders';
 import { ArrowLeft, Download, RefreshCw, Save } from 'lucide-react';
 import { toast } from 'sonner';
-import { DEFAULT_WEIGHTS } from '@/lib/constants';
+import { DEFAULT_WEIGHTS, calculateWeightedScore } from '@/lib/constants';
+import { DIMENSION_KEYS, DIMENSION_LABELS } from '@/types';
 import type { Candidate, DimensionWeights, Project } from '@/types';
 
 export default function ComparePage() {
@@ -89,8 +90,6 @@ export default function ComparePage() {
         // Client-side PDF generation
         const { jsPDF } = await import('jspdf');
         await import('jspdf-autotable');
-        const { calculateWeightedScore } = await import('@/lib/constants');
-        const { DIMENSION_KEYS, DIMENSION_LABELS } = await import('@/types');
 
         const doc = new jsPDF({ orientation: 'landscape' });
 
