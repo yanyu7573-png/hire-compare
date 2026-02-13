@@ -18,8 +18,7 @@ export async function GET() {
   }
 
   try {
-    // @ts-expect-error
-    await import('pdf-parse');
+    await import('pdf-parse' as string);
     results.pdf_parse = 'OK';
   } catch (e: any) {
     results.pdf_parse = 'FAIL: ' + e.message;
