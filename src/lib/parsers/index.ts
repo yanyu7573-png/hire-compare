@@ -19,9 +19,9 @@ export async function extractTextFromFile(
 }
 
 async function extractFromPDF(buffer: Buffer): Promise<string> {
-  // Dynamic import to avoid pdf-parse test file loading issue on Vercel
+  // Use pdf-parse v1.x which bundles its own pdfjs and works in serverless
   // @ts-expect-error pdf-parse types
-  const pdfParse = (await import('pdf-parse')).default;
+  const pdfParse = (await import('pdf-parse/lib/pdf-parse.js')).default || (await import('pdf-parse')).default;
   const data = await pdfParse(buffer);
   return data.text.trim();
 }
