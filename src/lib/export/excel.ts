@@ -1,11 +1,12 @@
 import * as XLSX from 'xlsx';
-import { Candidate, CandidateScores, DimensionWeights, DIMENSION_KEYS, DIMENSION_LABELS } from '@/types';
-import { calculateWeightedScore } from '@/lib/constants';
+import { Candidate, CandidateScores, DimensionConfig, DimensionWeights } from '@/types';
+import { calculateWeightedScore, DEFAULT_DIMENSIONS } from '@/lib/constants';
 
 export function generateComparisonExcel(
   projectName: string,
   candidates: Candidate[],
-  weights: DimensionWeights
+  weights: DimensionWeights,
+  dimensions: DimensionConfig[] = DEFAULT_DIMENSIONS
 ): Buffer {
   const wb = XLSX.utils.book_new();
 
@@ -27,7 +28,7 @@ export function generateComparisonExcel(
       '排名',
       '姓名',
       '加权总分',
-      ...DIMENSION_KEYS.map((k) => DIMENSION_LABELS[k]),
+      ...dimensions.map((d) => d.label),
       '亮点',
     ],
   ];
@@ -38,7 +39,7 @@ export function generateComparisonExcel(
       i + 1,
       name,
       s.weighted,
-      ...DIMENSION_KEYS.map((k) => s.scores[k] || 0),
+      ...dimensions.map((d) => s.scores[d.key] || 0),
       (s.candidate.highlights || []).join(', '),
     ]);
   });
@@ -56,12 +57,12 @@ export function generateComparisonExcel(
   for (const s of scoredCandidates) {
     const name = (s.candidate.parsed_data as any)?.name || s.candidate.file_name;
     const reasons = (s.candidate.ai_score_reasons as any) || {};
-    for (const key of DIMENSION_KEYS) {
+    for (const dim of dimensions) {
       detailData.push([
         name,
-        DIMENSION_LABELS[key],
-        s.scores[key] || 0,
-        reasons[key] || '',
+        dim.label,
+        s.scores[dim.key] || 0,
+        reasons[dim.key] || '',
       ]);
     }
     detailData.push([]); // blank row between candidates

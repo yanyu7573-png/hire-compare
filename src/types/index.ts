@@ -11,16 +11,13 @@ export interface Profile {
   updated_at: string;
 }
 
-export interface DimensionWeights {
-  education: number;
-  experience: number;
-  skills: number;
-  projects: number;
-  salary: number;
-  culture_fit: number;
-  certifications: number;
-  languages: number;
+export interface DimensionConfig {
+  key: string;
+  label: string;
+  description?: string;
 }
+
+export type DimensionWeights = Record<string, number>;
 
 export interface Project {
   id: string;
@@ -29,6 +26,7 @@ export interface Project {
   description: string | null;
   job_description: string | null;
   jd_parsed: JDParsed | null;
+  dimensions: DimensionConfig[];
   dimension_weights: DimensionWeights;
   jd_enhanced: boolean;
   jd_industry_insights: string | null;
@@ -46,27 +44,9 @@ export interface JDParsed {
   location: string | null;
 }
 
-export interface CandidateScores {
-  education: number;
-  experience: number;
-  skills: number;
-  projects: number;
-  salary: number;
-  culture_fit: number;
-  certifications: number;
-  languages: number;
-}
+export type CandidateScores = Record<string, number>;
 
-export interface CandidateScoreReasons {
-  education: string;
-  experience: string;
-  skills: string;
-  projects: string;
-  salary: string;
-  culture_fit: string;
-  certifications: string;
-  languages: string;
-}
+export type CandidateScoreReasons = Record<string, string>;
 
 export interface ParsedResume {
   name: string;
@@ -165,15 +145,3 @@ export interface Subscription {
   updated_at: string;
 }
 
-export const DIMENSION_LABELS: Record<keyof DimensionWeights, string> = {
-  education: '教育背景',
-  experience: '工作经验',
-  skills: '技能匹配',
-  projects: '项目经历',
-  salary: '薪资匹配',
-  culture_fit: '文化契合',
-  certifications: '证书资质',
-  languages: '语言能力',
-};
-
-export const DIMENSION_KEYS = Object.keys(DIMENSION_LABELS) as (keyof DimensionWeights)[];

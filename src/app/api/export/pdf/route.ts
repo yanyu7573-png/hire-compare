@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { generateComparisonPDF } from '@/lib/export/pdf';
+import { DEFAULT_DIMENSIONS } from '@/lib/constants';
 import type { Candidate, DimensionWeights } from '@/types';
 
 export async function POST(request: NextRequest) {
@@ -9,7 +10,7 @@ export async function POST(request: NextRequest) {
 
     const supabase = createAdminClient();
     const [{ data: project }, { data: candidates }] = await Promise.all([
-      supabase.from('projects').select('name').eq('id', projectId).single(),
+      supabase.from('projects').select('name, dimensions').eq('id', projectId).single(),
       supabase.from('candidates').select('*').eq('project_id', projectId).eq('status', 'ready'),
     ]);
 
@@ -17,10 +18,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '数据不存在' }, { status: 404 });
     }
 
+    const dimensions = project.dimensions || DEFAULT_DIMENSIONS;
+
     const pdfBuffer = generateComparisonPDF(
       project.name,
       candidates as Candidate[],
-      weights as DimensionWeights
+      weights as DimensionWeights,
+      dimensions
     );
 
     return new NextResponse(new Uint8Array(pdfBuffer), {

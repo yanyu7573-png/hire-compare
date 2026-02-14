@@ -11,7 +11,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { toast } from 'sonner';
 import { ArrowLeft, Sparkles, Search, Undo2, ChevronDown, ChevronUp, Check } from 'lucide-react';
 import Link from 'next/link';
-import type { DimensionWeights } from '@/types';
+import { WeightSliders } from '@/components/comparison/weight-sliders';
+import { DEFAULT_DIMENSIONS, DEFAULT_WEIGHTS } from '@/lib/constants';
+import type { DimensionConfig, DimensionWeights } from '@/types';
 
 export default function NewProjectPage() {
   const [name, setName] = useState('');
@@ -20,12 +22,17 @@ export default function NewProjectPage() {
   const [loading, setLoading] = useState(false);
   const [parsingJD, setParsingJD] = useState(false);
 
+  // Dimensions & weights
+  const [dimensions, setDimensions] = useState<DimensionConfig[]>(DEFAULT_DIMENSIONS);
+  const [weights, setWeights] = useState<DimensionWeights>(DEFAULT_WEIGHTS);
+
   // AI enhance states
   const [enhancing, setEnhancing] = useState(false);
   const [enhancedMode, setEnhancedMode] = useState(false);
   const [industryInsights, setIndustryInsights] = useState('');
-  const [suggestedWeights, setSuggestedWeights] = useState<DimensionWeights | null>(null);
   const [originalJd, setOriginalJd] = useState('');
+  const [originalDimensions, setOriginalDimensions] = useState<DimensionConfig[] | null>(null);
+  const [originalWeights, setOriginalWeights] = useState<DimensionWeights | null>(null);
   const [insightsExpanded, setInsightsExpanded] = useState(false);
 
   const router = useRouter();
@@ -39,6 +46,8 @@ export default function NewProjectPage() {
 
     setEnhancing(true);
     setOriginalJd(jobDescription);
+    setOriginalDimensions(dimensions);
+    setOriginalWeights(weights);
 
     try {
       const res = await fetch('/api/ai/enhance-jd', {
@@ -54,7 +63,14 @@ export default function NewProjectPage() {
 
       const data = await res.json();
       setJobDescription(data.enhanced_jd);
-      setSuggestedWeights(data.suggested_weights);
+
+      if (data.suggested_dimensions?.length) {
+        setDimensions(data.suggested_dimensions);
+      }
+      if (data.suggested_weights) {
+        setWeights(data.suggested_weights);
+      }
+
       setIndustryInsights(data.industry_insights);
       setEnhancedMode(true);
       toast.success('JD 优化完成');
@@ -68,9 +84,12 @@ export default function NewProjectPage() {
   function handleRestoreOriginal() {
     setJobDescription(originalJd);
     setEnhancedMode(false);
-    setSuggestedWeights(null);
+    if (originalDimensions) setDimensions(originalDimensions);
+    if (originalWeights) setWeights(originalWeights);
     setIndustryInsights('');
     setOriginalJd('');
+    setOriginalDimensions(null);
+    setOriginalWeights(null);
     setInsightsExpanded(false);
   }
 
@@ -110,13 +129,11 @@ export default function NewProjectPage() {
       description: description || null,
       job_description: jobDescription || null,
       jd_parsed: jdParsed,
+      dimensions,
+      dimension_weights: weights,
       jd_enhanced: enhancedMode,
       jd_industry_insights: enhancedMode ? industryInsights : null,
     };
-
-    if (suggestedWeights) {
-      insertData.dimension_weights = suggestedWeights;
-    }
 
     const { data, error } = await supabase
       .from('projects')
@@ -238,11 +255,26 @@ export default function NewProjectPage() {
                   <>
                     <Search className="h-5 w-5" />
                     <Sparkles className="h-5 w-5" />
-                    <span>AI 智能优化 JD + 自动调整权重</span>
+                    <span>AI 智能优化 JD + 自动推荐评分维度</span>
                   </>
                 )}
               </button>
             </div>
+
+            {/* Dimension Editor */}
+            <div className="space-y-2">
+              <Label>评分维度与权重</Label>
+              <p className="text-xs text-gray-400">
+                AI 优化后会自动推荐适合该岗位的评分维度，您也可以手动增删维度、调整权重
+              </p>
+              <WeightSliders
+                dimensions={dimensions}
+                weights={weights}
+                onChange={setWeights}
+                onDimensionsChange={setDimensions}
+              />
+            </div>
+
             <Button type="submit" disabled={loading || !name.trim() || enhancing}>
               {parsingJD ? (
                 <>

@@ -9,7 +9,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Upload, BarChart3, Users, ArrowLeft, FileText, Trash2, Pencil, Search, Sparkles, Undo2, Check, ChevronDown, ChevronUp, X, Save } from 'lucide-react';
-import type { Project, Candidate, DimensionWeights } from '@/types';
+import type { Project, Candidate, DimensionConfig, DimensionWeights } from '@/types';
+import { DEFAULT_DIMENSIONS, DEFAULT_WEIGHTS } from '@/lib/constants';
+import { WeightSliders } from '@/components/comparison/weight-sliders';
 import { toast } from 'sonner';
 
 export default function ProjectDetailPage() {
@@ -24,12 +26,17 @@ export default function ProjectDetailPage() {
   const [editJDText, setEditJDText] = useState('');
   const [savingJD, setSavingJD] = useState(false);
 
+  // Dimensions & weights
+  const [dimensions, setDimensions] = useState<DimensionConfig[]>(DEFAULT_DIMENSIONS);
+  const [weights, setWeights] = useState<DimensionWeights>(DEFAULT_WEIGHTS);
+
   // AI enhance states
   const [enhancing, setEnhancing] = useState(false);
   const [enhancedMode, setEnhancedMode] = useState(false);
   const [industryInsights, setIndustryInsights] = useState('');
-  const [suggestedWeights, setSuggestedWeights] = useState<DimensionWeights | null>(null);
   const [originalJd, setOriginalJd] = useState('');
+  const [originalDimensions, setOriginalDimensions] = useState<DimensionConfig[] | null>(null);
+  const [originalWeights, setOriginalWeights] = useState<DimensionWeights | null>(null);
   const [insightsExpanded, setInsightsExpanded] = useState(false);
 
   useEffect(() => {
@@ -44,6 +51,8 @@ export default function ProjectDetailPage() {
       if (p) {
         setEnhancedMode(p.jd_enhanced || false);
         setIndustryInsights(p.jd_industry_insights || '');
+        setDimensions(p.dimensions || DEFAULT_DIMENSIONS);
+        setWeights(p.dimension_weights || DEFAULT_WEIGHTS);
       }
       setLoading(false);
     }
@@ -71,9 +80,15 @@ export default function ProjectDetailPage() {
     // Reset enhance states if not saved
     if (!project?.jd_enhanced) {
       setEnhancedMode(false);
-      setSuggestedWeights(null);
       setIndustryInsights('');
     }
+    // Restore dimensions/weights from project
+    if (project) {
+      setDimensions(project.dimensions || DEFAULT_DIMENSIONS);
+      setWeights(project.dimension_weights || DEFAULT_WEIGHTS);
+    }
+    setOriginalDimensions(null);
+    setOriginalWeights(null);
   }
 
   async function handleEnhanceJD() {
@@ -90,6 +105,8 @@ export default function ProjectDetailPage() {
 
     setEnhancing(true);
     setOriginalJd(editingJD ? editJDText : text);
+    setOriginalDimensions(dimensions);
+    setOriginalWeights(weights);
 
     try {
       const res = await fetch('/api/ai/enhance-jd', {
@@ -105,7 +122,14 @@ export default function ProjectDetailPage() {
 
       const data = await res.json();
       setEditJDText(data.enhanced_jd);
-      setSuggestedWeights(data.suggested_weights);
+
+      if (data.suggested_dimensions?.length) {
+        setDimensions(data.suggested_dimensions);
+      }
+      if (data.suggested_weights) {
+        setWeights(data.suggested_weights);
+      }
+
       setIndustryInsights(data.industry_insights);
       setEnhancedMode(true);
       toast.success('JD 优化完成');
@@ -120,8 +144,11 @@ export default function ProjectDetailPage() {
     setEditJDText(originalJd);
     setEnhancedMode(project?.jd_enhanced || false);
     setIndustryInsights(project?.jd_industry_insights || '');
-    setSuggestedWeights(null);
+    if (originalDimensions) setDimensions(originalDimensions);
+    if (originalWeights) setWeights(originalWeights);
     setOriginalJd('');
+    setOriginalDimensions(null);
+    setOriginalWeights(null);
   }
 
   async function handleSaveJD() {
@@ -150,11 +177,9 @@ export default function ProjectDetailPage() {
         jd_parsed: jdParsed,
         jd_enhanced: enhancedMode,
         jd_industry_insights: enhancedMode ? industryInsights : null,
+        dimensions,
+        dimension_weights: weights,
       };
-
-      if (suggestedWeights) {
-        updateData.dimension_weights = suggestedWeights;
-      }
 
       const { error } = await supabase
         .from('projects')
@@ -169,7 +194,8 @@ export default function ProjectDetailPage() {
         jd_parsed: jdParsed,
         jd_enhanced: enhancedMode,
         jd_industry_insights: enhancedMode ? industryInsights : null,
-        dimension_weights: suggestedWeights || project.dimension_weights,
+        dimensions,
+        dimension_weights: weights,
       });
       setEditingJD(false);
       toast.success('职位描述已更新');
@@ -343,13 +369,31 @@ export default function ProjectDetailPage() {
                 <>
                   <Search className="h-5 w-5" />
                   <Sparkles className="h-5 w-5" />
-                  <span>AI 智能优化 JD + 自动调整权重</span>
+                  <span>AI 智能优化 JD + 自动推荐评分维度</span>
                 </>
               )}
             </button>
           )}
         </CardContent>
       </Card>
+
+      {/* Dimension Editor */}
+      {editingJD && (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="text-base">评分维度与权重</CardTitle>
+            <CardDescription>AI 优化后会自动推荐适合该岗位的评分维度，您也可以手动增删维度、调整权重</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <WeightSliders
+              dimensions={dimensions}
+              weights={weights}
+              onChange={setWeights}
+              onDimensionsChange={setDimensions}
+            />
+          </CardContent>
+        </Card>
+      )}
 
       {/* Stats */}
       <div className="grid grid-cols-3 gap-4 mb-6">

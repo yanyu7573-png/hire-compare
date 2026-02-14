@@ -45,23 +45,24 @@ export async function POST(request: NextRequest) {
     // Validate weights sum to 100
     const weights = result.suggested_weights;
     if (weights) {
-      const sum = Object.values(weights).reduce((a: number, b: any) => a + Number(b), 0);
+      const keys = Object.keys(weights);
+      const sum = keys.reduce((a: number, k: string) => a + Number(weights[k]), 0);
       if (sum !== 100) {
-        // Normalize weights to sum to 100
         const factor = 100 / sum;
-        for (const key of Object.keys(weights)) {
+        for (const key of keys) {
           weights[key] = Math.round(weights[key] * factor);
         }
         // Fix rounding errors
-        const newSum = Object.values(weights).reduce((a: number, b: any) => a + Number(b), 0);
+        const newSum = keys.reduce((a: number, k: string) => a + Number(weights[k]), 0);
         if (newSum !== 100) {
-          weights.experience += 100 - newSum;
+          weights[keys[0]] += 100 - newSum;
         }
       }
     }
 
     return NextResponse.json({
       enhanced_jd: result.enhanced_jd,
+      suggested_dimensions: result.suggested_dimensions || [],
       suggested_weights: result.suggested_weights,
       industry_insights: result.industry_insights,
     });

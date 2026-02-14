@@ -57,10 +57,10 @@ export async function POST(request: NextRequest) {
 
     const parsedData = JSON.parse(jsonMatch[0]);
 
-    // Get project JD for scoring
+    // Get project JD and dimensions for scoring
     const { data: project } = await supabase
       .from('projects')
-      .select('job_description')
+      .select('job_description, dimensions')
       .eq('id', projectId)
       .single();
 
@@ -77,6 +77,8 @@ export async function POST(request: NextRequest) {
         .eq('id', candidateId);
 
       const { buildScorePrompt } = await import('@/lib/claude/prompts');
+      const { DEFAULT_DIMENSIONS } = await import('@/lib/constants');
+      const dimensions = project.dimensions || DEFAULT_DIMENSIONS;
       const scoreMessage = await claude.messages.create({
         model: 'claude-sonnet-4-5-20250929',
         max_tokens: 4096,
@@ -84,7 +86,7 @@ export async function POST(request: NextRequest) {
         messages: [
           {
             role: 'user',
-            content: buildScorePrompt(project.job_description) + JSON.stringify(parsedData),
+            content: buildScorePrompt(project.job_description, dimensions) + JSON.stringify(parsedData),
           },
         ],
       });

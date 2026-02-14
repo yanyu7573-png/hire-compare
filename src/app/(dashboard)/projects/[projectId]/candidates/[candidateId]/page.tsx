@@ -22,29 +22,32 @@ import {
   Search,
   Loader2,
 } from 'lucide-react';
-import { DIMENSION_LABELS, DIMENSION_KEYS } from '@/types';
-import type { Candidate, ParsedResume, CandidateScores, CandidateScoreReasons } from '@/types';
+import type { Candidate, ParsedResume, CandidateScores, CandidateScoreReasons, DimensionConfig } from '@/types';
+import { DEFAULT_DIMENSIONS } from '@/lib/constants';
 import { toast } from 'sonner';
 
 export default function CandidateDetailPage() {
   const { projectId, candidateId } = useParams<{ projectId: string; candidateId: string }>();
   const [candidate, setCandidate] = useState<Candidate | null>(null);
+  const [dimensions, setDimensions] = useState<DimensionConfig[]>(DEFAULT_DIMENSIONS);
   const [loading, setLoading] = useState(true);
   const [researching, setResearching] = useState(false);
   const supabase = createClient();
 
   useEffect(() => {
     async function load() {
-      const { data } = await supabase
-        .from('candidates')
-        .select('*')
-        .eq('id', candidateId)
-        .single();
-      setCandidate(data as Candidate | null);
+      const [{ data: candidateData }, { data: projectData }] = await Promise.all([
+        supabase.from('candidates').select('*').eq('id', candidateId).single(),
+        supabase.from('projects').select('dimensions').eq('id', projectId).single(),
+      ]);
+      setCandidate(candidateData as Candidate | null);
+      if (projectData?.dimensions) {
+        setDimensions(projectData.dimensions);
+      }
       setLoading(false);
     }
     load();
-  }, [candidateId, supabase]);
+  }, [candidateId, projectId, supabase]);
 
   async function handleResearch() {
     setResearching(true);
@@ -155,12 +158,12 @@ export default function CandidateDetailPage() {
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {DIMENSION_KEYS.map((key) => (
-                <div key={key} className="space-y-1">
-                  <p className="text-xs text-gray-500">{DIMENSION_LABELS[key]}</p>
-                  <ScoreBadge score={scores[key]} />
-                  {reasons?.[key] && (
-                    <p className="text-xs text-gray-400 line-clamp-2">{reasons[key]}</p>
+              {dimensions.map((dim) => (
+                <div key={dim.key} className="space-y-1">
+                  <p className="text-xs text-gray-500">{dim.label}</p>
+                  <ScoreBadge score={scores[dim.key] ?? 0} />
+                  {reasons?.[dim.key] && (
+                    <p className="text-xs text-gray-400 line-clamp-2">{reasons[dim.key]}</p>
                   )}
                 </div>
               ))}

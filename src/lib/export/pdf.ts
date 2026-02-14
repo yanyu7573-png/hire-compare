@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
-import { Candidate, CandidateScores, DimensionWeights, DIMENSION_KEYS, DIMENSION_LABELS } from '@/types';
-import { calculateWeightedScore } from '@/lib/constants';
+import { Candidate, CandidateScores, DimensionConfig, DimensionWeights } from '@/types';
+import { calculateWeightedScore, DEFAULT_DIMENSIONS } from '@/lib/constants';
 
 declare module 'jspdf' {
   interface jsPDF {
@@ -12,7 +12,8 @@ declare module 'jspdf' {
 export function generateComparisonPDF(
   projectName: string,
   candidates: Candidate[],
-  weights: DimensionWeights
+  weights: DimensionWeights,
+  dimensions: DimensionConfig[] = DEFAULT_DIMENSIONS
 ): Buffer {
   const doc = new jsPDF({ orientation: 'landscape' });
 
@@ -48,10 +49,10 @@ export function generateComparisonPDF(
   ]);
 
   // Dimension rows
-  for (const key of DIMENSION_KEYS) {
+  for (const dim of dimensions) {
     body.push([
-      DIMENSION_LABELS[key],
-      ...scoredCandidates.map((s) => s.scores[key]?.toString() || '-'),
+      dim.label,
+      ...scoredCandidates.map((s) => s.scores[dim.key]?.toString() || '-'),
     ]);
   }
 

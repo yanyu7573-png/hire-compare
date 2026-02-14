@@ -10,9 +10,8 @@ import { ComparisonTable } from '@/components/comparison/comparison-table';
 import { WeightSliders } from '@/components/comparison/weight-sliders';
 import { ArrowLeft, Download, RefreshCw, Save, FileText, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
-import { DEFAULT_WEIGHTS, calculateWeightedScore } from '@/lib/constants';
-import { DIMENSION_KEYS, DIMENSION_LABELS } from '@/types';
-import type { Candidate, DimensionWeights, Project } from '@/types';
+import { DEFAULT_WEIGHTS, DEFAULT_DIMENSIONS, calculateWeightedScore } from '@/lib/constants';
+import type { Candidate, DimensionConfig, DimensionWeights, Project } from '@/types';
 import {
   templateComparison,
   templateCandidateDetail,
@@ -30,6 +29,7 @@ export default function ComparePage() {
   const { projectId } = useParams<{ projectId: string }>();
   const [project, setProject] = useState<Project | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [dimensions, setDimensions] = useState<DimensionConfig[]>(DEFAULT_DIMENSIONS);
   const [weights, setWeights] = useState<DimensionWeights>(DEFAULT_WEIGHTS);
   const [loading, setLoading] = useState(true);
   const [scoring, setScoring] = useState(false);
@@ -47,6 +47,9 @@ export default function ComparePage() {
     ]);
     const proj = projectRes.data as Project | null;
     setProject(proj);
+    if (proj?.dimensions) {
+      setDimensions(proj.dimensions);
+    }
     if (proj?.dimension_weights) {
       setWeights(proj.dimension_weights as DimensionWeights);
     }
@@ -61,7 +64,7 @@ export default function ComparePage() {
   async function saveWeights() {
     const { error } = await supabase
       .from('projects')
-      .update({ dimension_weights: weights })
+      .update({ dimensions, dimension_weights: weights })
       .eq('id', projectId);
 
     if (error) {
@@ -101,11 +104,11 @@ export default function ComparePage() {
     let html: string;
 
     if (template === 'comparison') {
-      html = templateComparison(name, candidates, weights);
+      html = templateComparison(name, candidates, weights, dimensions);
     } else if (template === 'ranking') {
-      html = templateRanking(name, candidates, weights);
+      html = templateRanking(name, candidates, weights, dimensions);
     } else if (template === 'interview') {
-      html = templateInterview(name, candidates, weights);
+      html = templateInterview(name, candidates, weights, dimensions);
     } else {
       // candidate-all: generate all candidate details in one page
       const scored = candidates
@@ -120,10 +123,10 @@ export default function ComparePage() {
         return;
       }
       // Use first candidate as base, open each in separate window
-      html = templateCandidateDetail(name, scored[0], weights);
+      html = templateCandidateDetail(name, scored[0], weights, dimensions);
       // If multiple candidates, append remaining
       if (scored.length > 1) {
-        const parts = scored.map((c) => templateCandidateDetail(name, c, weights));
+        const parts = scored.map((c) => templateCandidateDetail(name, c, weights, dimensions));
         // Merge all into one HTML: take first full page, then extract report divs from others
         html = parts[0];
         for (let i = 1; i < parts.length; i++) {
@@ -238,7 +241,7 @@ export default function ComparePage() {
       <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6">
         {/* Weight Sliders */}
         <div className="space-y-3">
-          <WeightSliders weights={weights} onChange={setWeights} />
+          <WeightSliders dimensions={dimensions} weights={weights} onChange={setWeights} onDimensionsChange={setDimensions} />
           <Button variant="outline" size="sm" className="w-full" onClick={saveWeights}>
             <Save className="h-4 w-4 mr-1" />
             保存权重
@@ -251,6 +254,7 @@ export default function ComparePage() {
             <ComparisonTable
               candidates={candidates}
               weights={weights}
+              dimensions={dimensions}
               projectId={projectId}
             />
           </CardContent>

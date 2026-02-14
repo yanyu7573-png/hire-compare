@@ -14,12 +14,11 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { ScoreBadge } from './score-badge';
 import { HighlightTags } from './highlight-tags';
 import { calculateWeightedScore, getScoreColor } from '@/lib/constants';
-import {
+import type {
   Candidate,
   CandidateScores,
+  DimensionConfig,
   DimensionWeights,
-  DIMENSION_KEYS,
-  DIMENSION_LABELS,
 } from '@/types';
 import { cn } from '@/lib/utils';
 import { Trophy } from 'lucide-react';
@@ -27,6 +26,7 @@ import { Trophy } from 'lucide-react';
 interface ComparisonTableProps {
   candidates: Candidate[];
   weights: DimensionWeights;
+  dimensions: DimensionConfig[];
   projectId: string;
 }
 
@@ -37,13 +37,13 @@ interface RankedCandidate {
   rank: number;
 }
 
-export function ComparisonTable({ candidates, weights, projectId }: ComparisonTableProps) {
+export function ComparisonTable({ candidates, weights, dimensions, projectId }: ComparisonTableProps) {
   const ranked = useMemo(() => {
     const scored = candidates
       .filter((c) => c.ai_scores)
       .map((candidate) => {
         const scores = candidate.ai_scores as CandidateScores;
-        const weightedTotal = calculateWeightedScore(scores as any, weights);
+        const weightedTotal = calculateWeightedScore(scores, weights);
         return { candidate, scores, weightedTotal, rank: 0 };
       })
       .sort((a, b) => b.weightedTotal - a.weightedTotal);
@@ -58,20 +58,20 @@ export function ComparisonTable({ candidates, weights, projectId }: ComparisonTa
   // Find highest score per dimension
   const highestPerDimension = useMemo(() => {
     const result: Record<string, string> = {};
-    for (const key of DIMENSION_KEYS) {
+    for (const dim of dimensions) {
       let maxScore = -1;
       let maxId = '';
       for (const r of ranked) {
-        const score = r.scores[key];
+        const score = r.scores[dim.key] ?? 0;
         if (score > maxScore) {
           maxScore = score;
           maxId = r.candidate.id;
         }
       }
-      result[key] = maxId;
+      result[dim.key] = maxId;
     }
     return result;
-  }, [ranked]);
+  }, [ranked, dimensions]);
 
   if (ranked.length === 0) {
     return (
@@ -144,21 +144,21 @@ export function ComparisonTable({ candidates, weights, projectId }: ComparisonTa
             </TableRow>
 
             {/* Dimension Rows */}
-            {DIMENSION_KEYS.map((key) => (
-              <TableRow key={key}>
+            {dimensions.map((dim) => (
+              <TableRow key={dim.key}>
                 <TableCell className="sticky left-0 z-10 bg-white border-r">
                   <div className="flex items-center justify-between">
-                    <span className="font-medium text-sm">{DIMENSION_LABELS[key]}</span>
+                    <span className="font-medium text-sm">{dim.label}</span>
                     <span className="text-xs text-gray-400 font-mono">
-                      x{weights[key]}
+                      x{weights[dim.key] ?? 0}
                     </span>
                   </div>
                 </TableCell>
                 {ranked.map((r) => {
-                  const score = r.scores[key];
-                  const isHighest = highestPerDimension[key] === r.candidate.id;
+                  const score = r.scores[dim.key] ?? 0;
+                  const isHighest = highestPerDimension[dim.key] === r.candidate.id;
                   const reason = r.candidate.ai_score_reasons
-                    ? (r.candidate.ai_score_reasons as any)[key]
+                    ? (r.candidate.ai_score_reasons as any)[dim.key]
                     : null;
                   return (
                     <TableCell key={r.candidate.id} className="text-center">

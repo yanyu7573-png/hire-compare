@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getClaudeClient } from '@/lib/claude/client';
 import { buildScorePrompt } from '@/lib/claude/prompts';
+import { DEFAULT_DIMENSIONS } from '@/lib/constants';
 
 export async function POST(request: NextRequest) {
   try {
@@ -14,13 +15,15 @@ export async function POST(request: NextRequest) {
     const supabase = createAdminClient();
     const { data: project } = await supabase
       .from('projects')
-      .select('job_description')
+      .select('job_description, dimensions')
       .eq('id', projectId)
       .single();
 
     if (!project?.job_description) {
       return NextResponse.json({ error: '请先添加职位描述' }, { status: 400 });
     }
+
+    const dimensions = project.dimensions || DEFAULT_DIMENSIONS;
 
     const { data: candidates } = await supabase
       .from('candidates')
@@ -46,7 +49,7 @@ export async function POST(request: NextRequest) {
           messages: [
             {
               role: 'user',
-              content: buildScorePrompt(project.job_description) + JSON.stringify(candidate.parsed_data),
+              content: buildScorePrompt(project.job_description, dimensions) + JSON.stringify(candidate.parsed_data),
             },
           ],
         });

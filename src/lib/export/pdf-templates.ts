@@ -1,6 +1,5 @@
-import type { Candidate, DimensionWeights } from '@/types';
-import { DIMENSION_KEYS, DIMENSION_LABELS } from '@/types';
-import { calculateWeightedScore } from '@/lib/constants';
+import type { Candidate, DimensionConfig, DimensionWeights } from '@/types';
+import { calculateWeightedScore, DEFAULT_DIMENSIONS } from '@/lib/constants';
 
 interface ScoredCandidate {
   candidate: Candidate;
@@ -135,7 +134,8 @@ function metaLine(candidateCount: number): string {
 export function templateComparison(
   projectName: string,
   candidates: Candidate[],
-  weights: DimensionWeights
+  weights: DimensionWeights,
+  dimensions: DimensionConfig[] = DEFAULT_DIMENSIONS
 ): string {
   const scored = scoreCandidates(candidates, weights);
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>对比总览 - ${projectName}</title>
@@ -151,8 +151,8 @@ ${toolbar('对比总览')}
     <thead><tr><th>评估维度</th>${scored.map(s => `<th>${getName(s.candidate)}</th>`).join('')}</tr></thead>
     <tbody>
     <tr class="total-row"><td>加权总分</td>${scored.map(s => `<td>${Math.round(s.weighted)}</td>`).join('')}</tr>
-    ${DIMENSION_KEYS.map(key => `<tr><td class="dim-label">${DIMENSION_LABELS[key]}</td>${scored.map(s => {
-      const v = s.scores[key];
+    ${dimensions.map(dim => `<tr><td class="dim-label">${dim.label}</td>${scored.map(s => {
+      const v = s.scores[dim.key];
       return `<td class="${scoreClass(v)}">${v ?? '-'}</td>`;
     }).join('')}</tr>`).join('\n')}
     <tr><td class="dim-label">亮点</td>${scored.map(s => `<td style="font-size:11px;color:#6b7280">${(s.candidate.highlights || []).join('、') || '-'}</td>`).join('')}</tr>
@@ -166,7 +166,8 @@ ${toolbar('对比总览')}
 export function templateCandidateDetail(
   projectName: string,
   candidate: Candidate,
-  weights: DimensionWeights
+  weights: DimensionWeights,
+  dimensions: DimensionConfig[] = DEFAULT_DIMENSIONS
 ): string {
   const parsed = candidate.parsed_data as any;
   const scores = candidate.ai_scores as unknown as Record<string, number>;
@@ -213,10 +214,10 @@ ${toolbar('候选人详情')}
 
   ${scores ? `<div class="section-title">各维度评分</div>
   <table><thead><tr><th>维度</th><th>分数</th><th style="width:40%">评分条</th></tr></thead>
-  <tbody>${DIMENSION_KEYS.map(key => {
-    const v = scores[key] || 0;
+  <tbody>${dimensions.map(dim => {
+    const v = scores[dim.key] || 0;
     const color = v >= 85 ? '#059669' : v >= 70 ? '#2563eb' : v >= 50 ? '#d97706' : '#dc2626';
-    return `<tr><td class="dim-label">${DIMENSION_LABELS[key]}</td><td class="${scoreClass(v)}">${v}</td><td><div class="score-bar"><div class="score-bar-fill" style="width:${v}%;background:${color}"></div></div></td></tr>`;
+    return `<tr><td class="dim-label">${dim.label}</td><td class="${scoreClass(v)}">${v}</td><td><div class="score-bar"><div class="score-bar-fill" style="width:${v}%;background:${color}"></div></div></td></tr>`;
   }).join('')}</tbody></table>` : ''}
 
   ${parsed?.experience?.length ? `<div class="section-title">工作经历</div>${parsed.experience.map((e: any) => `
@@ -247,7 +248,8 @@ ${toolbar('候选人详情')}
 export function templateRanking(
   projectName: string,
   candidates: Candidate[],
-  weights: DimensionWeights
+  weights: DimensionWeights,
+  dimensions: DimensionConfig[] = DEFAULT_DIMENSIONS
 ): string {
   const scored = scoreCandidates(candidates, weights);
 
@@ -293,7 +295,8 @@ ${toolbar('排名榜单')}
 export function templateInterview(
   projectName: string,
   candidates: Candidate[],
-  weights: DimensionWeights
+  weights: DimensionWeights,
+  dimensions: DimensionConfig[] = DEFAULT_DIMENSIONS
 ): string {
   const scored = scoreCandidates(candidates, weights);
 
@@ -346,10 +349,10 @@ ${toolbar('面试评估表')}
     <table class="eval-table">
       <thead><tr><th style="width:25%">评估维度</th><th style="width:15%">AI 参考分</th><th style="width:30%">面试评分 (1-5)</th><th>备注</th></tr></thead>
       <tbody>
-      ${DIMENSION_KEYS.map(key => `
+      ${dimensions.map(dim => `
         <tr>
-          <td class="dim-label">${DIMENSION_LABELS[key]}</td>
-          <td class="${scoreClass(s.scores[key])}">${s.scores[key] ?? '-'}</td>
+          <td class="dim-label">${dim.label}</td>
+          <td class="${scoreClass(s.scores[dim.key])}">${s.scores[dim.key] ?? '-'}</td>
           <td><div class="rating-dots">${[1,2,3,4,5].map(n => `<div class="rating-dot">${n}</div>`).join('')}</div></td>
           <td class="blank-cell"></td>
         </tr>`).join('')}
