@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -24,9 +24,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useChatContext } from '@/components/chat/chat-context';
 
 export default function ComparePage() {
   const { projectId } = useParams<{ projectId: string }>();
+  const pathname = usePathname();
   const [project, setProject] = useState<Project | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [dimensions, setDimensions] = useState<DimensionConfig[]>(DEFAULT_DIMENSIONS);
@@ -34,6 +36,7 @@ export default function ComparePage() {
   const [loading, setLoading] = useState(true);
   const [scoring, setScoring] = useState(false);
   const supabase = createClient();
+  const { setPageContext, setOnAction } = useChatContext();
 
   const loadData = useCallback(async () => {
     const [projectRes, candidatesRes] = await Promise.all([
@@ -60,6 +63,29 @@ export default function ComparePage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Push page context for AI chat
+  useEffect(() => {
+    if (project) {
+      setPageContext({ path: pathname, project, candidates });
+    }
+  }, [project, candidates, pathname, setPageContext]);
+
+  // Handle AI action callbacks
+  useEffect(() => {
+    const handler = (type: string, payload: any) => {
+      if (type === 'update_weights' && payload.weights) {
+        setWeights(payload.weights);
+        toast.success('AI 建议的权重已应用');
+      }
+      if (type === 'update_dimensions' && payload.dimensions) {
+        setDimensions(payload.dimensions);
+        toast.success('AI 建议的维度已应用');
+      }
+    };
+    setOnAction(handler);
+    return () => setOnAction(undefined);
+  }, [setOnAction]);
 
   async function saveWeights() {
     const { error } = await supabase

@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useEffect, useState, useCallback } from 'react';
+import { useParams, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -12,14 +12,17 @@ import { Upload, BarChart3, Users, ArrowLeft, FileText, Trash2, Pencil, Search, 
 import type { Project, Candidate, DimensionConfig, DimensionWeights } from '@/types';
 import { DEFAULT_DIMENSIONS, DEFAULT_WEIGHTS } from '@/lib/constants';
 import { WeightSliders } from '@/components/comparison/weight-sliders';
+import { useChatContext } from '@/components/chat/chat-context';
 import { toast } from 'sonner';
 
 export default function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
+  const pathname = usePathname();
   const [project, setProject] = useState<Project | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [loading, setLoading] = useState(true);
   const supabase = createClient();
+  const { setPageContext, setOnAction } = useChatContext();
 
   // JD editing states
   const [editingJD, setEditingJD] = useState(false);
@@ -58,6 +61,37 @@ export default function ProjectDetailPage() {
     }
     load();
   }, [projectId, supabase]);
+
+  // Push page context for AI chat
+  useEffect(() => {
+    if (project) {
+      setPageContext({ path: pathname, project, candidates });
+    }
+  }, [project, candidates, pathname, setPageContext]);
+
+  // Handle AI action callbacks
+  const handleChatAction = useCallback((type: string, payload: any) => {
+    if (type === 'update_jd' && payload.jd_text) {
+      setEditJDText(payload.jd_text);
+      setEditingJD(true);
+      toast.success('AI 建议的 JD 已填入编辑框，请确认后保存');
+    }
+    if (type === 'update_dimensions' && payload.dimensions) {
+      setDimensions(payload.dimensions);
+      if (!editingJD) setEditingJD(true);
+      toast.success('AI 建议的维度已更新，请确认后保存');
+    }
+    if (type === 'update_weights' && payload.weights) {
+      setWeights(payload.weights);
+      if (!editingJD) setEditingJD(true);
+      toast.success('AI 建议的权重已更新，请确认后保存');
+    }
+  }, [editingJD]);
+
+  useEffect(() => {
+    setOnAction(handleChatAction);
+    return () => setOnAction(undefined);
+  }, [handleChatAction, setOnAction]);
 
   async function handleDeleteCandidate(candidateId: string) {
     const { error } = await supabase.from('candidates').delete().eq('id', candidateId);

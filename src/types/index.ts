@@ -133,6 +133,18 @@ export interface ComparisonResult {
   highlights: string[];
 }
 
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface PageContext {
+  path: string;
+  project?: Project;
+  candidates?: Candidate[];
+  extra?: Record<string, any>;
+}
+
 export interface Subscription {
   id: string;
   user_id: string;

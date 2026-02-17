@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -24,15 +24,18 @@ import {
 } from 'lucide-react';
 import type { Candidate, ParsedResume, CandidateScores, CandidateScoreReasons, DimensionConfig } from '@/types';
 import { DEFAULT_DIMENSIONS } from '@/lib/constants';
+import { useChatContext } from '@/components/chat/chat-context';
 import { toast } from 'sonner';
 
 export default function CandidateDetailPage() {
   const { projectId, candidateId } = useParams<{ projectId: string; candidateId: string }>();
+  const pathname = usePathname();
   const [candidate, setCandidate] = useState<Candidate | null>(null);
   const [dimensions, setDimensions] = useState<DimensionConfig[]>(DEFAULT_DIMENSIONS);
   const [loading, setLoading] = useState(true);
   const [researching, setResearching] = useState(false);
   const supabase = createClient();
+  const { setPageContext } = useChatContext();
 
   useEffect(() => {
     async function load() {
@@ -48,6 +51,17 @@ export default function CandidateDetailPage() {
     }
     load();
   }, [candidateId, projectId, supabase]);
+
+  // Push page context for AI chat
+  useEffect(() => {
+    if (candidate) {
+      setPageContext({
+        path: pathname,
+        candidates: [candidate],
+        extra: { currentCandidateId: candidateId },
+      });
+    }
+  }, [candidate, pathname, candidateId, setPageContext]);
 
   async function handleResearch() {
     setResearching(true);

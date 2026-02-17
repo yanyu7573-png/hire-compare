@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect } from 'react';
+import { useRouter, usePathname } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,6 +13,7 @@ import { ArrowLeft, Sparkles, Search, Undo2, ChevronDown, ChevronUp, Check } fro
 import Link from 'next/link';
 import { WeightSliders } from '@/components/comparison/weight-sliders';
 import { DEFAULT_DIMENSIONS, DEFAULT_WEIGHTS } from '@/lib/constants';
+import { useChatContext } from '@/components/chat/chat-context';
 import type { DimensionConfig, DimensionWeights } from '@/types';
 
 export default function NewProjectPage() {
@@ -36,7 +37,37 @@ export default function NewProjectPage() {
   const [insightsExpanded, setInsightsExpanded] = useState(false);
 
   const router = useRouter();
+  const pathname = usePathname();
   const supabase = createClient();
+  const { setPageContext, setOnAction } = useChatContext();
+
+  // Push page context for AI chat
+  useEffect(() => {
+    setPageContext({
+      path: pathname,
+      extra: { jobDescription, dimensions: dimensions.map(d => d.label), weights },
+    });
+  }, [pathname, jobDescription, dimensions, weights, setPageContext]);
+
+  // Handle AI action callbacks
+  useEffect(() => {
+    const handler = (type: string, payload: any) => {
+      if (type === 'update_jd' && payload.jd_text) {
+        setJobDescription(payload.jd_text);
+        toast.success('AI 建议的 JD 已填入');
+      }
+      if (type === 'update_dimensions' && payload.dimensions) {
+        setDimensions(payload.dimensions);
+        toast.success('AI 建议的维度已应用');
+      }
+      if (type === 'update_weights' && payload.weights) {
+        setWeights(payload.weights);
+        toast.success('AI 建议的权重已应用');
+      }
+    };
+    setOnAction(handler);
+    return () => setOnAction(undefined);
+  }, [setOnAction]);
 
   async function handleEnhanceJD() {
     if (!jobDescription.trim()) {

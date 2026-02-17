@@ -27,6 +27,7 @@ export const PLAN_LIMITS: Record<PlanTier, {
   custom_weights: boolean;
   web_research: boolean;
   export: boolean;
+  ai_chat: boolean;
   price_monthly: number;
   label: string;
 }> = {
@@ -35,6 +36,7 @@ export const PLAN_LIMITS: Record<PlanTier, {
     custom_weights: false,
     web_research: false,
     export: false,
+    ai_chat: false,
     price_monthly: 0,
     label: '免费版',
   },
@@ -43,6 +45,7 @@ export const PLAN_LIMITS: Record<PlanTier, {
     custom_weights: true,
     web_research: false,
     export: true,
+    ai_chat: true,
     price_monthly: 29,
     label: '基础版',
   },
@@ -51,6 +54,7 @@ export const PLAN_LIMITS: Record<PlanTier, {
     custom_weights: true,
     web_research: true,
     export: true,
+    ai_chat: true,
     price_monthly: 79,
     label: '专业版',
   },
@@ -59,9 +63,17 @@ export const PLAN_LIMITS: Record<PlanTier, {
     custom_weights: true,
     web_research: true,
     export: true,
+    ai_chat: true,
     price_monthly: 199,
     label: '企业版',
   },
+};
+
+export const CHAT_MODEL: Record<PlanTier, string> = {
+  free: '',
+  basic: 'claude-haiku-4-5-20251001',
+  pro: 'claude-sonnet-4-5-20250929',
+  enterprise: 'claude-sonnet-4-5-20250929',
 };
 
 export const SCORE_COLORS = {

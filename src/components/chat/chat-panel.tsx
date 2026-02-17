@@ -1,0 +1,218 @@
+'use client';
+
+import { useState, useRef, useEffect } from 'react';
+import { MessageCircle, X, Send, Sparkles, ArrowUpRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useChatContext } from './chat-context';
+import { useProfile } from '@/hooks/use-profile';
+import { PLAN_LIMITS } from '@/lib/constants';
+import ReactMarkdown from 'react-markdown';
+import type { PlanTier } from '@/types';
+import Link from 'next/link';
+
+function parseActions(content: string): { text: string; actions: { type: string; payload: any }[] } {
+  const actions: { type: string; payload: any }[] = [];
+  const text = content.replace(
+    /\[ACTION:(\w+)\]\s*\n([\s\S]*?)\n\[\/ACTION\]/g,
+    (_, type, json) => {
+      try {
+        actions.push({ type, payload: JSON.parse(json.trim()) });
+      } catch {
+        // Invalid JSON, skip
+      }
+      return '';
+    }
+  );
+  return { text: text.trim(), actions };
+}
+
+function ActionButton({ action, onAction }: { action: { type: string; payload: any }; onAction?: (type: string, payload: any) => void }) {
+  const labels: Record<string, string> = {
+    update_jd: '应用 JD 修改',
+    update_dimensions: '应用维度修改',
+    update_weights: '应用权重修改',
+  };
+
+  return (
+    <button
+      onClick={() => onAction?.(action.type, action.payload)}
+      className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-gradient-to-r from-blue-500 to-indigo-500 rounded-lg hover:from-blue-600 hover:to-indigo-600 transition-all shadow-sm"
+    >
+      <Sparkles className="h-3 w-3" />
+      {labels[action.type] || '应用建议'}
+    </button>
+  );
+}
+
+function ChatMessage({ message, onAction }: {
+  message: { role: 'user' | 'assistant'; content: string };
+  onAction?: (type: string, payload: any) => void;
+}) {
+  const isUser = message.role === 'user';
+
+  if (isUser) {
+    return (
+      <div className="flex justify-end mb-3">
+        <div className="max-w-[85%] rounded-2xl rounded-br-md px-3.5 py-2.5 bg-blue-500 text-white text-sm">
+          {message.content}
+        </div>
+      </div>
+    );
+  }
+
+  const { text, actions } = parseActions(message.content);
+
+  return (
+    <div className="flex justify-start mb-3">
+      <div className="max-w-[85%] rounded-2xl rounded-bl-md px-3.5 py-2.5 bg-gray-100 text-gray-800 text-sm">
+        <div className="prose prose-sm prose-gray max-w-none [&_p]:my-1 [&_ul]:my-1 [&_ol]:my-1 [&_li]:my-0.5 [&_pre]:my-1 [&_code]:text-xs [&_pre]:bg-gray-200 [&_pre]:rounded-lg [&_pre]:p-2">
+          <ReactMarkdown>{text}</ReactMarkdown>
+        </div>
+        {actions.map((action, i) => (
+          <ActionButton key={i} action={action} onAction={onAction} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function ChatPanel() {
+  const { messages, isOpen, isLoading, toggleChat, sendMessage, onAction } = useChatContext();
+  const { profile, loading: profileLoading } = useProfile();
+  const [input, setInput] = useState('');
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  const tier = (profile?.plan_tier || 'free') as PlanTier;
+  const canChat = PLAN_LIMITS[tier].ai_chat;
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  useEffect(() => {
+    if (isOpen) {
+      setTimeout(() => inputRef.current?.focus(), 100);
+    }
+  }, [isOpen]);
+
+  async function handleSend() {
+    const text = input.trim();
+    if (!text || isLoading) return;
+    setInput('');
+    await sendMessage(text);
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  }
+
+  if (profileLoading) return null;
+
+  return (
+    <>
+      {/* Floating toggle button */}
+      {!isOpen && (
+        <button
+          onClick={toggleChat}
+          className="fixed bottom-6 right-6 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 text-white shadow-lg hover:shadow-xl hover:scale-105 transition-all"
+          title="AI 对话助手"
+        >
+          <MessageCircle className="h-5 w-5" />
+        </button>
+      )}
+
+      {/* Chat panel */}
+      {isOpen && (
+        <div className="fixed bottom-6 right-6 z-50 flex flex-col w-[380px] h-[520px] rounded-2xl bg-white border border-gray-200 shadow-2xl overflow-hidden">
+          {/* Header */}
+          <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-blue-500 to-indigo-500 text-white">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4" />
+              <span className="font-medium text-sm">AI 招聘助手</span>
+            </div>
+            <button
+              onClick={toggleChat}
+              className="rounded-full p-1 hover:bg-white/20 transition-colors"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {!canChat ? (
+            /* Upgrade prompt for free users */
+            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
+              <div className="w-16 h-16 rounded-full bg-gradient-to-r from-blue-100 to-indigo-100 flex items-center justify-center mb-4">
+                <Sparkles className="h-8 w-8 text-blue-500" />
+              </div>
+              <h3 className="font-semibold text-gray-900 mb-2">AI 对话助手</h3>
+              <p className="text-sm text-gray-500 mb-4">
+                升级到基础版或以上套餐，即可使用 AI 助手帮你优化 JD、推荐维度、分析候选人等。
+              </p>
+              <Link href="/billing">
+                <Button size="sm" className="gap-1.5">
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                  查看套餐
+                </Button>
+              </Link>
+            </div>
+          ) : (
+            <>
+              {/* Messages area */}
+              <div className="flex-1 overflow-y-auto px-4 py-3">
+                {messages.length === 0 && (
+                  <div className="flex flex-col items-center justify-center h-full text-center text-gray-400">
+                    <Sparkles className="h-8 w-8 mb-2 text-gray-300" />
+                    <p className="text-sm">你好！我是你的 AI 招聘助手。</p>
+                    <p className="text-xs mt-1">试试问我：帮我优化 JD、推荐评分维度...</p>
+                  </div>
+                )}
+                {messages.map((msg, i) => (
+                  <ChatMessage key={i} message={msg} onAction={onAction} />
+                ))}
+                {isLoading && messages[messages.length - 1]?.role !== 'assistant' && (
+                  <div className="flex justify-start mb-3">
+                    <div className="rounded-2xl rounded-bl-md px-3.5 py-2.5 bg-gray-100 text-gray-400 text-sm">
+                      <span className="inline-flex gap-1">
+                        <span className="animate-bounce">.</span>
+                        <span className="animate-bounce" style={{ animationDelay: '0.1s' }}>.</span>
+                        <span className="animate-bounce" style={{ animationDelay: '0.2s' }}>.</span>
+                      </span>
+                    </div>
+                  </div>
+                )}
+                <div ref={messagesEndRef} />
+              </div>
+
+              {/* Input area */}
+              <div className="border-t border-gray-100 px-3 py-2">
+                <div className="flex items-end gap-2">
+                  <textarea
+                    ref={inputRef}
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder="输入消息..."
+                    rows={1}
+                    className="flex-1 resize-none rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-300 max-h-24"
+                    style={{ minHeight: '38px' }}
+                  />
+                  <button
+                    onClick={handleSend}
+                    disabled={!input.trim() || isLoading}
+                    className="flex h-[38px] w-[38px] items-center justify-center rounded-xl bg-blue-500 text-white hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
+                  >
+                    <Send className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
