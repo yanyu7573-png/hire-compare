@@ -5,12 +5,16 @@ import { Users } from 'lucide-react';
 import Link from 'next/link';
 
 export function UsageBadge() {
-  const { usedCount, maxTotal, remaining, loading } = usePlanCheck();
+  const { usedCount, maxQuota, remaining, bonusQuota, tier, loading } = usePlanCheck();
 
   if (loading) return null;
 
   const isLow = remaining <= 3 && remaining > 0;
   const isOut = remaining === 0;
+
+  const label = tier === 'free'
+    ? `${remaining}/${maxQuota}`
+    : `${remaining}(${Math.max(0, maxQuota - usedCount)}+${bonusQuota})`;
 
   return (
     <Link
@@ -22,7 +26,7 @@ export function UsageBadge() {
       }`}
     >
       <Users className="h-3 w-3" />
-      {remaining}/{maxTotal}
+      {label}
     </Link>
   );
 }

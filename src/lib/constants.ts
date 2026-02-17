@@ -22,52 +22,75 @@ export const DEFAULT_WEIGHTS: DimensionWeights = {
   languages: 5,
 };
 
-export const PLAN_LIMITS: Record<PlanTier, {
-  max_candidates_total: number;
+export interface PlanLimits {
+  weekly_quota: number;        // 0 = uses total_quota instead (free plan)
+  total_quota: number;         // lifetime quota for free plan only
+  jd_enhance: boolean;         // AI JD enhancement
+  dimension_recommend: boolean; // AI dimension recommendation
   custom_weights: boolean;
-  web_research: boolean;
   export: boolean;
+  web_research: boolean;
   ai_chat: boolean;
   price_monthly: number;
   label: string;
-}> = {
+}
+
+export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
   free: {
-    max_candidates_total: 10,
+    weekly_quota: 0,
+    total_quota: 10,
+    jd_enhance: false,
+    dimension_recommend: false,
     custom_weights: false,
-    web_research: false,
     export: false,
+    web_research: false,
     ai_chat: false,
     price_monthly: 0,
     label: '免费版',
   },
   basic: {
-    max_candidates_total: 50,
+    weekly_quota: 15,
+    total_quota: 0,
+    jd_enhance: true,
+    dimension_recommend: true,
     custom_weights: true,
+    export: false,
     web_research: false,
-    export: true,
-    ai_chat: true,
+    ai_chat: false,
     price_monthly: 29,
     label: '基础版',
   },
   pro: {
-    max_candidates_total: 200,
+    weekly_quota: 50,
+    total_quota: 0,
+    jd_enhance: true,
+    dimension_recommend: true,
     custom_weights: true,
-    web_research: true,
     export: true,
-    ai_chat: true,
+    web_research: false,
+    ai_chat: false,
     price_monthly: 79,
     label: '专业版',
   },
   enterprise: {
-    max_candidates_total: 1000,
+    weekly_quota: 70,
+    total_quota: 0,
+    jd_enhance: true,
+    dimension_recommend: true,
     custom_weights: true,
-    web_research: true,
     export: true,
+    web_research: true,
     ai_chat: true,
     price_monthly: 199,
     label: '企业版',
   },
 };
+
+export const QUOTA_PACKS = [
+  { amount: 10, price: 9, label: '10 额度' },
+  { amount: 30, price: 19, label: '30 额度' },
+  { amount: 50, price: 29, label: '50 额度' },
+] as const;
 
 export const CHAT_MODEL: Record<PlanTier, string> = {
   free: '',

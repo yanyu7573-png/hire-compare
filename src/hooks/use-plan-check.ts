@@ -1,34 +1,61 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useProfile } from './use-profile';
 import { createClient } from '@/lib/supabase/client';
 import { PLAN_LIMITS } from '@/lib/constants';
 import type { PlanTier } from '@/types';
 
+/** Check if a weekly quota reset is needed (>= 7 days since last reset) */
+function needsReset(resetAt: string): boolean {
+  const last = new Date(resetAt);
+  const now = new Date();
+  const diffMs = now.getTime() - last.getTime();
+  return diffMs >= 7 * 24 * 60 * 60 * 1000;
+}
+
 export function usePlanCheck() {
   const { profile, loading: profileLoading } = useProfile();
-  const [usedCount, setUsedCount] = useState(0);
+  const [totalUsed, setTotalUsed] = useState(0); // lifetime candidate count (for free plan)
   const [loading, setLoading] = useState(true);
   const supabase = createClient();
 
-  const tier = (profile?.plan_tier || 'free') as PlanTier;
+  // Check if paid plan has expired
+  const rawTier = (profile?.plan_tier || 'free') as PlanTier;
+  const expiresAt = profile?.plan_expires_at || null;
+  const isExpired = rawTier !== 'free' && expiresAt
+    ? new Date(expiresAt) < new Date()
+    : false;
+  const tier = isExpired ? 'free' as PlanTier : rawTier;
   const limits = PLAN_LIMITS[tier];
 
+  // Quota fields from profile
+  const quotaUsed = profile?.quota_used ?? 0;
+  const quotaResetAt = profile?.quota_reset_at ?? new Date().toISOString();
+  const bonusQuota = profile?.bonus_quota ?? 0;
+
+  // Lazy reset: if reset is overdue, treat quota_used as 0 for display
+  const isResetDue = tier !== 'free' && needsReset(quotaResetAt);
+  const effectiveQuotaUsed = isResetDue ? 0 : quotaUsed;
+
+  // For free plan: count total candidates ever created
   useEffect(() => {
-    async function loadUsage() {
+    async function loadTotalUsage() {
       if (!profile) {
         setLoading(false);
         return;
       }
-      // Count all candidates across all user's projects
+      if (tier !== 'free') {
+        setLoading(false);
+        return;
+      }
       const { data: projects } = await supabase
         .from('projects')
         .select('id')
         .eq('user_id', profile.id);
 
       if (!projects || projects.length === 0) {
-        setUsedCount(0);
+        setTotalUsed(0);
         setLoading(false);
         return;
       }
@@ -39,26 +66,90 @@ export function usePlanCheck() {
         .select('*', { count: 'exact', head: true })
         .in('project_id', projectIds);
 
-      setUsedCount(count || 0);
+      setTotalUsed(count || 0);
       setLoading(false);
     }
     if (!profileLoading) {
-      loadUsage();
+      loadTotalUsage();
     }
-  }, [profile, profileLoading, supabase]);
+  }, [profile, profileLoading, tier, supabase]);
 
-  const remaining = limits.max_candidates_total - usedCount;
+  // Perform lazy reset in DB if needed
+  useEffect(() => {
+    async function performReset() {
+      if (!profile || !isResetDue) return;
+      await supabase
+        .from('profiles')
+        .update({ quota_used: 0, quota_reset_at: new Date().toISOString() })
+        .eq('id', profile.id);
+    }
+    if (!profileLoading && isResetDue) {
+      performReset();
+    }
+  }, [profile, profileLoading, isResetDue, supabase]);
+
+  // Calculate remaining quota
+  let remaining: number;
+  let maxQuota: number;
+  let usedCount: number;
+
+  if (tier === 'free') {
+    // Free plan: lifetime total
+    maxQuota = limits.total_quota;
+    usedCount = totalUsed;
+    remaining = Math.max(0, maxQuota - totalUsed) + bonusQuota;
+  } else {
+    // Paid plan: weekly quota + bonus
+    maxQuota = limits.weekly_quota;
+    usedCount = effectiveQuotaUsed;
+    remaining = Math.max(0, maxQuota - effectiveQuotaUsed) + bonusQuota;
+  }
+
+  // Consume quota: call this after successfully creating a candidate
+  const consumeQuota = useCallback(async () => {
+    if (!profile) return;
+
+    // Check if we need to deduct from weekly quota or bonus
+    const weeklyRemaining = tier === 'free'
+      ? Math.max(0, limits.total_quota - totalUsed)
+      : Math.max(0, limits.weekly_quota - effectiveQuotaUsed);
+
+    if (weeklyRemaining > 0) {
+      if (tier === 'free') {
+        // Free plan doesn't use quota_used field, just count candidates
+        return;
+      }
+      // Deduct from weekly quota
+      await supabase
+        .from('profiles')
+        .update({ quota_used: effectiveQuotaUsed + 1 })
+        .eq('id', profile.id);
+    } else if (bonusQuota > 0) {
+      // Deduct from bonus quota
+      await supabase
+        .from('profiles')
+        .update({ bonus_quota: bonusQuota - 1 })
+        .eq('id', profile.id);
+    }
+  }, [profile, tier, limits, totalUsed, effectiveQuotaUsed, bonusQuota, supabase]);
 
   return {
     tier,
     limits,
     loading: loading || profileLoading,
     usedCount,
-    remaining: Math.max(0, remaining),
-    maxTotal: limits.max_candidates_total,
+    remaining,
+    maxQuota,
+    bonusQuota,
     canUploadMore: remaining > 0,
     canUseCustomWeights: limits.custom_weights,
+    canJdEnhance: limits.jd_enhance,
+    canDimensionRecommend: limits.dimension_recommend,
     canUseResearch: limits.web_research,
     canExport: limits.export,
+    canChat: limits.ai_chat,
+    isExpired,
+    expiresAt,
+    consumeQuota,
   };
 }

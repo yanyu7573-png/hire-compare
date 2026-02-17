@@ -6,9 +6,29 @@ export interface Profile {
   full_name: string | null;
   avatar_url: string | null;
   plan_tier: PlanTier;
+  plan_expires_at: string | null;
+  quota_used: number;
+  quota_reset_at: string;
+  bonus_quota: number;
   stripe_customer_id: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface Order {
+  id: string;
+  user_id: string;
+  out_trade_no: string;
+  payjs_order_id: string | null;
+  order_type: 'plan' | 'quota';
+  plan_tier: Exclude<PlanTier, 'free'> | null;
+  months: number;
+  total_fee: number;
+  quota_amount: number | null;
+  status: 'pending' | 'paid' | 'expired';
+  pay_type: 'wechat' | 'alipay' | null;
+  paid_at: string | null;
+  created_at: string;
 }
 
 export interface DimensionConfig {

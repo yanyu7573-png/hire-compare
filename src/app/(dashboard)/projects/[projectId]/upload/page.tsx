@@ -26,7 +26,7 @@ export default function UploadPage() {
   const [processing, setProcessing] = useState(false);
   const router = useRouter();
   const supabase = createClient();
-  const { remaining, maxTotal, usedCount, canUploadMore, loading: planLoading } = usePlanCheck();
+  const { remaining, maxQuota, usedCount, canUploadMore, consumeQuota, loading: planLoading } = usePlanCheck();
 
   const onDrop = useCallback((acceptedFiles: File[]) => {
     const newFiles = acceptedFiles.map((file) => ({
@@ -116,6 +116,7 @@ export default function UploadPage() {
         }
 
         updateFileStatus(i, 'done', 100, undefined, candidate.id);
+        await consumeQuota();
       } catch (err: any) {
         updateFileStatus(i, 'error', 0, err.message);
         await supabase
@@ -167,7 +168,7 @@ export default function UploadPage() {
           remaining <= 3 ? 'bg-orange-50 text-orange-600' :
           'bg-blue-50 text-blue-600'
         }`}>
-          剩余额度：{remaining}/{maxTotal}
+          剩余额度：{remaining}
         </div>
       </div>
 
@@ -178,8 +179,8 @@ export default function UploadPage() {
             <div>
               <p className="font-medium text-red-700">额度已用完</p>
               <p className="text-sm text-red-600">
-                您已使用 {usedCount}/{maxTotal} 个候选人额度。
-                <Link href="/billing" className="underline ml-1">升级套餐</Link>以获得更多额度。
+                额度已用完。
+                <Link href="/billing" className="underline ml-1">升级套餐或购买额度包</Link>以继续使用。
               </p>
             </div>
           </CardContent>

@@ -248,7 +248,7 @@ export function ChatPanel() {
           </div>
           <h3 className="font-semibold text-gray-900 mb-2">AI 对话助手</h3>
           <p className="text-sm text-gray-500 mb-4">
-            升级到基础版或以上套餐，即可使用 AI 助手帮你优化 JD、推荐维度、分析候选人等。
+            升级到企业版即可使用 AI 对话助手，帮你分析候选人、回答招聘相关问题。
           </p>
           <Link href="/billing">
             <Button size="sm" className="gap-1.5">

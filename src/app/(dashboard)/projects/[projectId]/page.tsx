@@ -13,6 +13,7 @@ import type { Project, Candidate, DimensionConfig, DimensionWeights } from '@/ty
 import { DEFAULT_DIMENSIONS, DEFAULT_WEIGHTS } from '@/lib/constants';
 import { WeightSliders } from '@/components/comparison/weight-sliders';
 import { useChatContext } from '@/components/chat/chat-context';
+import { usePlanCheck } from '@/hooks/use-plan-check';
 import { toast } from 'sonner';
 
 export default function ProjectDetailPage() {
@@ -23,6 +24,7 @@ export default function ProjectDetailPage() {
   const [loading, setLoading] = useState(true);
   const supabase = createClient();
   const { setPageContext, setOnAction } = useChatContext();
+  const { canJdEnhance } = usePlanCheck();
 
   // JD editing states
   const [editingJD, setEditingJD] = useState(false);
@@ -346,25 +348,34 @@ export default function ProjectDetailPage() {
                   <X className="h-4 w-4 mr-1" />
                   取消
                 </Button>
-                <button
-                  type="button"
-                  onClick={handleEnhanceJD}
-                  disabled={enhancing || !editJDText.trim()}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 hover:from-blue-600 hover:via-indigo-600 hover:to-purple-600 shadow-md hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {enhancing ? (
-                    <>
-                      <Search className="h-4 w-4 animate-spin" />
-                      正在搜索行业信息并优化...
-                    </>
-                  ) : (
-                    <>
-                      <Search className="h-4 w-4" />
-                      <Sparkles className="h-4 w-4" />
-                      AI 智能优化
-                    </>
-                  )}
-                </button>
+                {canJdEnhance ? (
+                  <button
+                    type="button"
+                    onClick={handleEnhanceJD}
+                    disabled={enhancing || !editJDText.trim()}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 hover:from-blue-600 hover:via-indigo-600 hover:to-purple-600 shadow-md hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {enhancing ? (
+                      <>
+                        <Search className="h-4 w-4 animate-spin" />
+                        正在搜索行业信息并优化...
+                      </>
+                    ) : (
+                      <>
+                        <Search className="h-4 w-4" />
+                        <Sparkles className="h-4 w-4" />
+                        AI 智能优化
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <Link href="/billing">
+                    <Button variant="outline" size="sm" className="text-blue-600">
+                      <Sparkles className="h-4 w-4 mr-1" />
+                      升级解锁 AI 优化
+                    </Button>
+                  </Link>
+                )}
                 {originalJd && (
                   <Button
                     variant="ghost"
@@ -387,7 +398,7 @@ export default function ProjectDetailPage() {
           )}
 
           {/* Prominent AI Enhance CTA — shown when not editing */}
-          {!editingJD && (
+          {!editingJD && canJdEnhance && (
             <button
               type="button"
               onClick={handleEnhanceJD}
@@ -407,6 +418,12 @@ export default function ProjectDetailPage() {
                 </>
               )}
             </button>
+          )}
+          {!editingJD && !canJdEnhance && (
+            <Link href="/billing" className="mt-4 w-full flex items-center justify-center gap-3 px-6 py-4 rounded-xl text-base font-bold text-gray-500 bg-gray-100 hover:bg-gray-200 transition-all ring-2 ring-gray-200">
+              <Sparkles className="h-5 w-5" />
+              <span>升级到基础版解锁 AI 智能优化</span>
+            </Link>
           )}
         </CardContent>
       </Card>
