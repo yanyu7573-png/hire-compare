@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Upload, BarChart3, Download, Zap, Shield, Users, ArrowRight, Check } from 'lucide-react';
+import { Upload, BarChart3, Download, Zap, Shield, Users, ArrowRight, Check, Menu, X } from 'lucide-react';
 import { LogoIcon } from '@/components/logo';
+import { LandingMobileNav } from '@/components/layout/landing-mobile-nav';
 
 const features = [
   {
@@ -65,7 +66,7 @@ export default function LandingPage() {
             <LogoIcon className="h-8 w-8" />
             <span className="text-lg font-bold tracking-tight">HireCompare</span>
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="hidden sm:flex items-center gap-2">
             <Link href="/login">
               <Button variant="ghost" className="text-gray-600 hover:text-gray-900">
                 登录
@@ -77,6 +78,7 @@ export default function LandingPage() {
               </Button>
             </Link>
           </div>
+          <LandingMobileNav />
         </div>
       </header>
 
@@ -159,7 +161,7 @@ export default function LandingPage() {
           <p className="text-sm font-semibold text-blue-600 text-center mb-3 tracking-wide uppercase">Pricing</p>
           <h2 className="text-3xl font-bold text-center mb-4 text-gray-900">选择适合你的套餐</h2>
           <p className="text-center text-gray-500 mb-14">所有套餐均包含 AI 解析和对比功能</p>
-          <div className="grid md:grid-cols-4 gap-5">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {plans.map((plan) => (
               <div
                 key={plan.name}
