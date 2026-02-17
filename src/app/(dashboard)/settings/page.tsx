@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import type { Profile } from '@/types';
 
@@ -46,7 +47,8 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-2xl">
-      <h1 className="text-2xl font-bold mb-6">账号设置</h1>
+      <h1 className="text-2xl font-bold mb-1">账号设置</h1>
+      <p className="text-gray-500 text-sm mb-6">管理您的个人资料和账号偏好</p>
       <Card>
         <CardHeader>
           <CardTitle>个人资料</CardTitle>
@@ -67,9 +69,17 @@ export default function SettingsPage() {
           </div>
           <div className="space-y-2">
             <Label>套餐等级</Label>
-            <Input value={profile?.plan_tier === 'free' ? '免费版' : profile?.plan_tier || ''} disabled />
+            <div className="pt-1">
+              <Badge variant="secondary" className="text-sm px-3 py-1">
+                {profile?.plan_tier === 'free' ? '免费版' : profile?.plan_tier === 'basic' ? '基础版' : profile?.plan_tier === 'pro' ? '专业版' : profile?.plan_tier === 'enterprise' ? '企业版' : profile?.plan_tier || ''}
+              </Badge>
+            </div>
           </div>
-          <Button onClick={handleSave} disabled={loading}>
+          <Button
+            onClick={handleSave}
+            disabled={loading}
+            className="bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white shadow-sm"
+          >
             {loading ? '保存中...' : '保存修改'}
           </Button>
         </CardContent>

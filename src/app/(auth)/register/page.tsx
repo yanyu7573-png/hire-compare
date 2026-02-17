@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { LogoIcon } from '@/components/logo';
 import { toast } from 'sonner';
 
 export default function RegisterPage() {
@@ -41,61 +41,67 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl font-bold">注册 HireCompare</CardTitle>
-          <CardDescription>创建您的账号开始使用</CardDescription>
-        </CardHeader>
-        <form onSubmit={handleRegister}>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="name">姓名</Label>
-              <Input
-                id="name"
-                placeholder="您的姓名"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="email">邮箱</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">密码</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="至少6位"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={6}
-              />
-            </div>
-          </CardContent>
-          <CardFooter className="flex flex-col gap-4">
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? '注册中...' : '注册'}
-            </Button>
-            <p className="text-sm text-center text-gray-500">
-              已有账号？{' '}
-              <Link href="/login" className="text-blue-600 hover:underline">
-                立即登录
-              </Link>
-            </p>
-          </CardFooter>
+    <div className="min-h-screen flex items-center justify-center bg-[#f8f9fb] px-4">
+      <div className="w-full max-w-sm">
+        <div className="text-center mb-8">
+          <Link href="/" className="inline-flex items-center gap-2.5 mb-6">
+            <LogoIcon className="h-10 w-10" />
+          </Link>
+          <h1 className="text-2xl font-bold text-gray-900">创建账号</h1>
+          <p className="text-sm text-gray-400 mt-1.5">注册 HireCompare 开始使用</p>
+        </div>
+        <form onSubmit={handleRegister} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-5">
+          <div className="space-y-1.5">
+            <Label htmlFor="name" className="text-sm text-gray-600">姓名</Label>
+            <Input
+              id="name"
+              placeholder="您的姓名"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              required
+              className="h-11 rounded-xl border-gray-200 focus:border-blue-400 focus:ring-blue-400"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="email" className="text-sm text-gray-600">邮箱</Label>
+            <Input
+              id="email"
+              type="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              className="h-11 rounded-xl border-gray-200 focus:border-blue-400 focus:ring-blue-400"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="password" className="text-sm text-gray-600">密码</Label>
+            <Input
+              id="password"
+              type="password"
+              placeholder="至少6位"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              minLength={6}
+              className="h-11 rounded-xl border-gray-200 focus:border-blue-400 focus:ring-blue-400"
+            />
+          </div>
+          <Button
+            type="submit"
+            className="w-full h-11 rounded-xl bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-medium shadow-sm"
+            disabled={loading}
+          >
+            {loading ? '注册中...' : '注册'}
+          </Button>
         </form>
-      </Card>
+        <p className="text-center text-sm text-gray-400 mt-6">
+          已有账号？{' '}
+          <Link href="/login" className="text-blue-500 hover:text-blue-600 font-medium">
+            立即登录
+          </Link>
+        </p>
+      </div>
     </div>
   );
 }

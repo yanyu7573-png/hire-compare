@@ -352,7 +352,7 @@ export default function ProjectDetailPage() {
                   <button
                     type="button"
                     onClick={toggleChat}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 hover:from-blue-600 hover:via-indigo-600 hover:to-purple-600 shadow-md hover:shadow-lg transition-all"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 shadow-md hover:shadow-lg transition-all"
                   >
                     <MessageSquare className="h-4 w-4" />
                     <Sparkles className="h-4 w-4" />
@@ -363,7 +363,7 @@ export default function ProjectDetailPage() {
                     type="button"
                     onClick={handleEnhanceJD}
                     disabled={enhancing || !editJDText.trim()}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 hover:from-blue-600 hover:via-indigo-600 hover:to-purple-600 shadow-md hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 shadow-md hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {enhancing ? (
                       <>
@@ -412,7 +412,7 @@ export default function ProjectDetailPage() {
             <button
               type="button"
               onClick={toggleChat}
-              className="mt-4 w-full flex items-center justify-center gap-3 px-6 py-4 rounded-xl text-base font-bold text-white bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 hover:from-blue-600 hover:via-indigo-600 hover:to-purple-700 shadow-lg hover:shadow-xl transition-all ring-2 ring-indigo-200 hover:ring-indigo-300"
+              className="mt-4 w-full flex items-center justify-center gap-3 px-6 py-4 rounded-xl text-base font-bold text-white bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 shadow-lg hover:shadow-xl transition-all ring-2 ring-blue-200 hover:ring-blue-300"
             >
               <MessageSquare className="h-5 w-5" />
               <Sparkles className="h-5 w-5" />
@@ -424,7 +424,7 @@ export default function ProjectDetailPage() {
               type="button"
               onClick={handleEnhanceJD}
               disabled={enhancing}
-              className="mt-4 w-full flex items-center justify-center gap-3 px-6 py-4 rounded-xl text-base font-bold text-white bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 hover:from-blue-600 hover:via-indigo-600 hover:to-purple-700 shadow-lg hover:shadow-xl transition-all disabled:opacity-60 disabled:cursor-not-allowed ring-2 ring-indigo-200 hover:ring-indigo-300"
+              className="mt-4 w-full flex items-center justify-center gap-3 px-6 py-4 rounded-xl text-base font-bold text-white bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 shadow-lg hover:shadow-xl transition-all disabled:opacity-60 disabled:cursor-not-allowed ring-2 ring-blue-200 hover:ring-blue-300"
             >
               {enhancing ? (
                 <>

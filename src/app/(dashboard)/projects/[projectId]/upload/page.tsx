@@ -197,7 +197,7 @@ export default function UploadPage() {
             }`}
           >
             <input {...getInputProps()} />
-            <Upload className="h-10 w-10 text-gray-400 mx-auto mb-3" />
+            <Upload className="h-10 w-10 text-blue-300 mx-auto mb-3" />
             {isDragActive ? (
               <p className="text-blue-600">松开以上传文件...</p>
             ) : (

@@ -36,7 +36,7 @@ function NavLinks({ collapsed, onClose }: { collapsed?: boolean; onClose?: () =>
             className={cn(
               'flex items-center justify-center rounded-xl p-2.5 transition-all duration-200',
               isActive
-                ? 'bg-gradient-to-r from-blue-50 to-cyan-50 text-blue-700 shadow-sm'
+                ? 'bg-gradient-to-r from-blue-50 to-blue-100 text-blue-700 shadow-sm'
                 : 'text-gray-500 hover:text-gray-900 hover:bg-gray-50'
             )}
           >
@@ -50,7 +50,7 @@ function NavLinks({ collapsed, onClose }: { collapsed?: boolean; onClose?: () =>
             className={cn(
               'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200',
               isActive
-                ? 'bg-gradient-to-r from-blue-50 to-cyan-50 text-blue-700 shadow-sm'
+                ? 'bg-gradient-to-r from-blue-50 to-blue-100 text-blue-700 shadow-sm'
                 : 'text-gray-500 hover:text-gray-900 hover:bg-gray-50'
             )}
           >

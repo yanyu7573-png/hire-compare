@@ -47,7 +47,7 @@ export function Header({ email, fullName }: HeaderProps) {
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="relative h-9 w-9 rounded-full p-0">
               <Avatar className="h-9 w-9">
-                <AvatarFallback className="bg-gradient-to-br from-blue-500 to-cyan-400 text-white text-xs font-semibold">
+                <AvatarFallback className="bg-gradient-to-br from-blue-500 to-blue-400 text-white text-xs font-semibold">
                   {initials}
                 </AvatarFallback>
               </Avatar>

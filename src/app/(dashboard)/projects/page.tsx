@@ -43,7 +43,7 @@ export default function ProjectsPage() {
           <p className="text-gray-500 text-sm mt-1">管理您的所有招聘项目</p>
         </div>
         <Link href="/projects/new">
-          <Button>
+          <Button className="bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white shadow-sm">
             <Plus className="h-4 w-4 mr-2" />
             新建项目
           </Button>
@@ -53,11 +53,11 @@ export default function ProjectsPage() {
       {projects.length === 0 ? (
         <Card className="text-center py-12">
           <CardContent>
-            <FolderOpen className="h-12 w-12 text-gray-300 mx-auto mb-4" />
+            <FolderOpen className="h-12 w-12 text-blue-200 mx-auto mb-4" />
             <h3 className="text-lg font-medium text-gray-900 mb-2">还没有项目</h3>
-            <p className="text-gray-500 mb-4">创建您的第一个招聘项目开始使用</p>
+            <p className="text-gray-500 mb-6">创建您的第一个招聘项目开始使用</p>
             <Link href="/projects/new">
-              <Button>
+              <Button className="bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white shadow-sm">
                 <Plus className="h-4 w-4 mr-2" />
                 新建项目
               </Button>
@@ -68,7 +68,7 @@ export default function ProjectsPage() {
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           {projects.map((project) => (
             <Link key={project.id} href={`/projects/${project.id}`}>
-              <Card className="hover:shadow-md transition-shadow cursor-pointer h-full">
+              <Card className="hover:shadow-md hover:border-blue-200 transition-all cursor-pointer h-full border-l-2 border-l-transparent hover:border-l-blue-500">
                 <CardHeader>
                   <CardTitle className="text-lg">{project.name}</CardTitle>
                   {project.description && (

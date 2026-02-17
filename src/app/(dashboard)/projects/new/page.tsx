@@ -275,7 +275,7 @@ export default function NewProjectPage() {
                 type="button"
                 onClick={handleEnhanceJD}
                 disabled={enhancing || !jobDescription.trim()}
-                className="w-full flex items-center justify-center gap-3 px-6 py-4 rounded-xl text-base font-bold text-white bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 hover:from-blue-600 hover:via-indigo-600 hover:to-purple-700 shadow-lg hover:shadow-xl transition-all disabled:opacity-40 disabled:cursor-not-allowed ring-2 ring-indigo-200 hover:ring-indigo-300"
+                className="w-full flex items-center justify-center gap-3 px-6 py-4 rounded-xl text-base font-bold text-white bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 shadow-lg hover:shadow-xl transition-all disabled:opacity-40 disabled:cursor-not-allowed ring-2 ring-blue-200 hover:ring-blue-300"
               >
                 {enhancing ? (
                   <>

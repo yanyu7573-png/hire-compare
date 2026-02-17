@@ -41,7 +41,7 @@ function ActionButton({ action, onAction }: { action: { type: string; payload: a
   return (
     <button
       onClick={() => onAction?.(action.type, action.payload)}
-      className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-gradient-to-r from-blue-500 to-indigo-500 rounded-lg hover:from-blue-600 hover:to-indigo-600 transition-all shadow-sm"
+      className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-gradient-to-r from-blue-500 to-blue-600 rounded-lg hover:from-blue-600 hover:to-blue-700 transition-all shadow-sm"
     >
       <Sparkles className="h-3 w-3" />
       {labels[action.type] || '应用建议'}
@@ -221,7 +221,7 @@ export function ChatPanel() {
       {/* Header - draggable */}
       <div
         onMouseDown={handleDragStart}
-        className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-blue-500 to-indigo-500 text-white cursor-move select-none"
+        className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white cursor-move select-none"
       >
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4" />
@@ -238,7 +238,7 @@ export function ChatPanel() {
       {!canChat ? (
         /* Upgrade prompt for free users */
         <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
-          <div className="w-16 h-16 rounded-full bg-gradient-to-r from-blue-100 to-indigo-100 flex items-center justify-center mb-4">
+          <div className="w-16 h-16 rounded-full bg-gradient-to-r from-blue-50 to-blue-100 flex items-center justify-center mb-4">
             <Sparkles className="h-8 w-8 text-blue-500" />
           </div>
           <h3 className="font-semibold text-gray-900 mb-2">AI 对话助手</h3>

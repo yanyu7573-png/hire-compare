@@ -6,8 +6,9 @@ import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { LogoIcon } from '@/components/logo';
 import { toast } from 'sonner';
+import { MailCheck } from 'lucide-react';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -34,46 +35,63 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl font-bold">重置密码</CardTitle>
-          <CardDescription>
+    <div className="min-h-screen flex items-center justify-center bg-[#f8f9fb] px-4">
+      <div className="w-full max-w-sm">
+        <div className="text-center mb-8">
+          <Link href="/" className="inline-flex items-center gap-2.5 mb-6">
+            <LogoIcon className="h-10 w-10" />
+          </Link>
+          <h1 className="text-2xl font-bold text-gray-900">重置密码</h1>
+          <p className="text-sm text-gray-400 mt-1.5">
             {sent ? '重置链接已发送到您的邮箱' : '输入您的邮箱，我们将发送重置链接'}
-          </CardDescription>
-        </CardHeader>
+          </p>
+        </div>
         {!sent ? (
-          <form onSubmit={handleReset}>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">邮箱</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </div>
-            </CardContent>
-            <CardFooter className="flex flex-col gap-4">
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? '发送中...' : '发送重置链接'}
-              </Button>
-              <Link href="/login" className="text-sm text-blue-600 hover:underline">
+          <form onSubmit={handleReset} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-5">
+            <div className="space-y-1.5">
+              <Label htmlFor="email" className="text-sm text-gray-600">邮箱</Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className="h-11 rounded-xl border-gray-200 focus:border-blue-400 focus:ring-blue-400"
+              />
+            </div>
+            <Button
+              type="submit"
+              className="w-full h-11 rounded-xl bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-medium shadow-sm"
+              disabled={loading}
+            >
+              {loading ? '发送中...' : '发送重置链接'}
+            </Button>
+            <p className="text-center text-sm text-gray-400">
+              <Link href="/login" className="text-blue-500 hover:text-blue-600 font-medium">
                 返回登录
               </Link>
-            </CardFooter>
+            </p>
           </form>
         ) : (
-          <CardFooter>
-            <Link href="/login" className="w-full">
-              <Button className="w-full" variant="outline">返回登录</Button>
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 text-center space-y-5">
+            <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-blue-50 mx-auto">
+              <MailCheck className="h-7 w-7 text-blue-500" />
+            </div>
+            <p className="text-sm text-gray-500">
+              我们已向 <span className="font-medium text-gray-900">{email}</span> 发送了重置链接，请查收邮件。
+            </p>
+            <Link href="/login" className="block">
+              <Button
+                variant="outline"
+                className="w-full h-11 rounded-xl font-medium"
+              >
+                返回登录
+              </Button>
             </Link>
-          </CardFooter>
+          </div>
         )}
-      </Card>
+      </div>
     </div>
   );
 }
