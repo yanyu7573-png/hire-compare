@@ -68,7 +68,7 @@ export default function ProjectsPage() {
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           {projects.map((project) => (
             <Link key={project.id} href={`/projects/${project.id}`}>
-              <Card className="hover:shadow-md hover:border-blue-200 transition-all cursor-pointer h-full border-l-2 border-l-transparent hover:border-l-blue-500">
+              <Card className="hover:shadow-md hover:shadow-blue-100/60 hover:border-blue-200 transition-all cursor-pointer h-full">
                 <CardHeader>
                   <CardTitle className="text-lg">{project.name}</CardTitle>
                   {project.description && (

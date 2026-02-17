@@ -38,8 +38,9 @@ export default function ForgotPasswordPage() {
     <div className="min-h-screen flex items-center justify-center bg-[#f8f9fb] px-4">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <Link href="/" className="inline-flex items-center gap-2.5 mb-6">
+          <Link href="/" className="inline-flex flex-col items-center gap-2 mb-6">
             <LogoIcon className="h-10 w-10" />
+            <span className="text-lg font-bold tracking-tight text-gray-900">HireCompare</span>
           </Link>
           <h1 className="text-2xl font-bold text-gray-900">重置密码</h1>
           <p className="text-sm text-gray-400 mt-1.5">

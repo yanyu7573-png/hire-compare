@@ -8,7 +8,7 @@ const features = [
     icon: Upload,
     title: '批量上传',
     description: '支持PDF和Word格式，拖拽上传多份简历，AI自动解析提取关键信息',
-    gradient: 'from-blue-500 to-blue-600',
+    gradient: 'from-blue-400 to-blue-500',
   },
   {
     icon: BarChart3,
@@ -20,25 +20,25 @@ const features = [
     icon: Zap,
     title: 'AI 评分',
     description: '基于Claude AI的智能评分系统，结合职位描述精准匹配候选人能力',
-    gradient: 'from-blue-500 to-blue-600',
+    gradient: 'from-sky-400 to-blue-500',
   },
   {
     icon: Download,
     title: '导出报告',
     description: '一键导出PDF或Excel报告，方便团队共享决策和归档备查',
-    gradient: 'from-blue-500 to-blue-600',
+    gradient: 'from-blue-600 to-blue-700',
   },
   {
     icon: Shield,
     title: '数据安全',
     description: '所有数据加密存储，严格的行级权限控制，保护候选人隐私',
-    gradient: 'from-blue-500 to-blue-600',
+    gradient: 'from-slate-500 to-blue-500',
   },
   {
     icon: Users,
     title: '网络调研',
     description: '专业版支持自动调研候选人公开信息，全方位了解候选人背景',
-    gradient: 'from-blue-500 to-blue-600',
+    gradient: 'from-sky-500 to-blue-600',
   },
 ];
 
@@ -72,7 +72,7 @@ export default function LandingPage() {
               </Button>
             </Link>
             <Link href="/register">
-              <Button className="bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white shadow-sm">
+              <Button className="bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-700 hover:to-sky-600 text-white shadow-sm">
                 免费开始
               </Button>
             </Link>
@@ -91,7 +91,7 @@ export default function LandingPage() {
           </div>
           <h1 className="text-4xl md:text-[56px] font-extrabold text-gray-900 mb-6 leading-tight tracking-tight">
             让简历筛选
-            <span className="bg-gradient-to-r from-blue-500 to-blue-600 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-blue-600 to-sky-400 bg-clip-text text-transparent">
               快 10 倍
             </span>
           </h1>
@@ -102,7 +102,7 @@ export default function LandingPage() {
           </p>
           <div className="flex gap-3 justify-center">
             <Link href="/register">
-              <Button size="lg" className="bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white text-base px-8 h-12 shadow-lg shadow-blue-500/25">
+              <Button size="lg" className="bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-700 hover:to-sky-600 text-white text-base px-8 h-12 shadow-lg shadow-blue-500/25">
                 免费开始使用
                 <ArrowRight className="h-4 w-4 ml-2" />
               </Button>
@@ -120,7 +120,7 @@ export default function LandingPage() {
           <div className="grid md:grid-cols-3 gap-8">
             {steps.map((s) => (
               <div key={s.step} className="text-center">
-                <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-blue-600 text-white text-lg font-bold mb-5 shadow-lg shadow-blue-500/20">
+                <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-sky-500 text-white text-lg font-bold mb-5 shadow-lg shadow-blue-500/20">
                   {s.step}
                 </div>
                 <h3 className="text-lg font-semibold mb-2 text-gray-900">{s.title}</h3>
@@ -170,7 +170,7 @@ export default function LandingPage() {
                 }`}
               >
                 {plan.highlight && (
-                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-amber-400 text-amber-900 text-xs font-bold px-3 py-1 rounded-full">
+                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-sky-400 text-white text-xs font-bold px-3 py-1 rounded-full shadow-sm">
                     推荐
                   </span>
                 )}
@@ -194,8 +194,8 @@ export default function LandingPage() {
                   <Button
                     className={`w-full ${
                       plan.highlight
-                        ? 'bg-white text-blue-600 hover:bg-blue-50'
-                        : 'bg-gradient-to-r from-blue-500 to-blue-600 text-white hover:from-blue-600 hover:to-blue-700'
+                        ? 'bg-white text-blue-600 hover:bg-blue-50 font-semibold'
+                        : 'bg-gray-900 text-white hover:bg-gray-800'
                     }`}
                   >
                     开始使用
@@ -209,7 +209,7 @@ export default function LandingPage() {
 
       {/* CTA */}
       <section className="py-20 px-6">
-        <div className="max-w-3xl mx-auto text-center bg-gradient-to-r from-blue-500 to-blue-600 rounded-3xl p-12 shadow-xl shadow-blue-500/20">
+        <div className="max-w-3xl mx-auto text-center bg-gradient-to-r from-blue-600 to-sky-500 rounded-3xl p-12 shadow-xl shadow-blue-500/20">
           <h2 className="text-2xl md:text-3xl font-bold text-white mb-4">
             准备好提升招聘效率了吗？
           </h2>

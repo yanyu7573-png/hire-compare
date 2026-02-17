@@ -8,6 +8,8 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
+import { ArrowUpRight } from 'lucide-react';
+import Link from 'next/link';
 import type { Profile } from '@/types';
 
 export default function SettingsPage() {
@@ -69,10 +71,13 @@ export default function SettingsPage() {
           </div>
           <div className="space-y-2">
             <Label>套餐等级</Label>
-            <div className="pt-1">
+            <div className="pt-1 flex items-center gap-3">
               <Badge variant="secondary" className="text-sm px-3 py-1">
                 {profile?.plan_tier === 'free' ? '免费版' : profile?.plan_tier === 'basic' ? '基础版' : profile?.plan_tier === 'pro' ? '专业版' : profile?.plan_tier === 'enterprise' ? '企业版' : profile?.plan_tier || ''}
               </Badge>
+              <Link href="/billing" className="text-xs text-blue-500 hover:text-blue-600 flex items-center gap-0.5">
+                管理套餐 <ArrowUpRight className="h-3 w-3" />
+              </Link>
             </div>
           </div>
           <Button
