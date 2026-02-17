@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { X, Send, Sparkles, ArrowUpRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useChatContext } from './chat-context';
@@ -9,6 +9,13 @@ import { PLAN_LIMITS } from '@/lib/constants';
 import ReactMarkdown from 'react-markdown';
 import type { PlanTier } from '@/types';
 import Link from 'next/link';
+
+const MIN_WIDTH = 320;
+const MIN_HEIGHT = 360;
+
+function clamp(val: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, val));
+}
 
 function parseActions(content: string): { text: string; actions: { type: string; payload: any }[] } {
   const actions: { type: string; payload: any }[] = [];
@@ -83,8 +90,33 @@ export function ChatPanel() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
+  // Position & size state
+  const [pos, setPos] = useState({ x: 0, y: 0, width: 380, height: 520 });
+  const [initialized, setInitialized] = useState(false);
+
+  // Drag state refs
+  const dragging = useRef(false);
+  const dragOffset = useRef({ x: 0, y: 0 });
+
+  // Resize state refs
+  const resizing = useRef(false);
+  const resizeStart = useRef({ x: 0, y: 0, width: 0, height: 0 });
+
   const tier = (profile?.plan_tier || 'free') as PlanTier;
   const canChat = PLAN_LIMITS[tier].ai_chat;
+
+  // Initialize position to bottom-left on first open
+  useEffect(() => {
+    if (isOpen && !initialized) {
+      setPos({
+        x: 24,
+        y: window.innerHeight - 520 - 24,
+        width: 380,
+        height: 520,
+      });
+      setInitialized(true);
+    }
+  }, [isOpen, initialized]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -95,6 +127,74 @@ export function ChatPanel() {
       setTimeout(() => inputRef.current?.focus(), 100);
     }
   }, [isOpen]);
+
+  // --- Drag logic ---
+  const handleDragStart = useCallback((e: React.MouseEvent) => {
+    // Only left button
+    if (e.button !== 0) return;
+    e.preventDefault();
+    dragging.current = true;
+    dragOffset.current = {
+      x: e.clientX - pos.x,
+      y: e.clientY - pos.y,
+    };
+
+    function onMouseMove(ev: MouseEvent) {
+      if (!dragging.current) return;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      setPos((prev) => ({
+        ...prev,
+        x: clamp(ev.clientX - dragOffset.current.x, 0, vw - prev.width),
+        y: clamp(ev.clientY - dragOffset.current.y, 0, vh - prev.height),
+      }));
+    }
+
+    function onMouseUp() {
+      dragging.current = false;
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+    }
+
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+  }, [pos.x, pos.y]);
+
+  // --- Resize logic ---
+  const handleResizeStart = useCallback((e: React.MouseEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    resizing.current = true;
+    resizeStart.current = {
+      x: e.clientX,
+      y: e.clientY,
+      width: pos.width,
+      height: pos.height,
+    };
+
+    function onMouseMove(ev: MouseEvent) {
+      if (!resizing.current) return;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const dx = ev.clientX - resizeStart.current.x;
+      const dy = ev.clientY - resizeStart.current.y;
+      setPos((prev) => {
+        const newWidth = clamp(resizeStart.current.width + dx, MIN_WIDTH, vw - prev.x);
+        const newHeight = clamp(resizeStart.current.height + dy, MIN_HEIGHT, vh - prev.y);
+        return { ...prev, width: newWidth, height: newHeight };
+      });
+    }
+
+    function onMouseUp() {
+      resizing.current = false;
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+    }
+
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+  }, [pos.width, pos.height]);
 
   async function handleSend() {
     const text = input.trim();
@@ -111,97 +211,120 @@ export function ChatPanel() {
   }
 
   if (profileLoading) return null;
-
   if (!isOpen) return null;
 
   return (
-    <>
-      {/* Chat panel */}
-      <div className="fixed bottom-6 left-64 z-50 flex flex-col w-[380px] h-[520px] rounded-2xl bg-white border border-gray-200 shadow-2xl overflow-hidden md:left-64 max-md:left-4">
-          {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-blue-500 to-indigo-500 text-white">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4" />
-              <span className="font-medium text-sm">AI 招聘助手</span>
-            </div>
-            <button
-              onClick={toggleChat}
-              className="rounded-full p-1 hover:bg-white/20 transition-colors"
-            >
-              <X className="h-4 w-4" />
-            </button>
+    <div
+      className="fixed z-50 flex flex-col rounded-2xl bg-white border border-gray-200 shadow-2xl overflow-hidden"
+      style={{
+        left: pos.x,
+        top: pos.y,
+        width: pos.width,
+        height: pos.height,
+      }}
+    >
+      {/* Header - draggable */}
+      <div
+        onMouseDown={handleDragStart}
+        className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-blue-500 to-indigo-500 text-white cursor-move select-none"
+      >
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-4 w-4" />
+          <span className="font-medium text-sm">AI 招聘助手</span>
+        </div>
+        <button
+          onClick={toggleChat}
+          className="rounded-full p-1 hover:bg-white/20 transition-colors"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      {!canChat ? (
+        /* Upgrade prompt for free users */
+        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
+          <div className="w-16 h-16 rounded-full bg-gradient-to-r from-blue-100 to-indigo-100 flex items-center justify-center mb-4">
+            <Sparkles className="h-8 w-8 text-blue-500" />
           </div>
-
-          {!canChat ? (
-            /* Upgrade prompt for free users */
-            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
-              <div className="w-16 h-16 rounded-full bg-gradient-to-r from-blue-100 to-indigo-100 flex items-center justify-center mb-4">
-                <Sparkles className="h-8 w-8 text-blue-500" />
+          <h3 className="font-semibold text-gray-900 mb-2">AI 对话助手</h3>
+          <p className="text-sm text-gray-500 mb-4">
+            升级到基础版或以上套餐，即可使用 AI 助手帮你优化 JD、推荐维度、分析候选人等。
+          </p>
+          <Link href="/billing">
+            <Button size="sm" className="gap-1.5">
+              <ArrowUpRight className="h-3.5 w-3.5" />
+              查看套餐
+            </Button>
+          </Link>
+        </div>
+      ) : (
+        <>
+          {/* Messages area */}
+          <div className="flex-1 overflow-y-auto px-4 py-3">
+            {messages.length === 0 && (
+              <div className="flex flex-col items-center justify-center h-full text-center text-gray-400">
+                <Sparkles className="h-8 w-8 mb-2 text-gray-300" />
+                <p className="text-sm">你好！我是你的 AI 招聘助手。</p>
+                <p className="text-xs mt-1">试试问我：帮我优化 JD、推荐评分维度...</p>
               </div>
-              <h3 className="font-semibold text-gray-900 mb-2">AI 对话助手</h3>
-              <p className="text-sm text-gray-500 mb-4">
-                升级到基础版或以上套餐，即可使用 AI 助手帮你优化 JD、推荐维度、分析候选人等。
-              </p>
-              <Link href="/billing">
-                <Button size="sm" className="gap-1.5">
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                  查看套餐
-                </Button>
-              </Link>
-            </div>
-          ) : (
-            <>
-              {/* Messages area */}
-              <div className="flex-1 overflow-y-auto px-4 py-3">
-                {messages.length === 0 && (
-                  <div className="flex flex-col items-center justify-center h-full text-center text-gray-400">
-                    <Sparkles className="h-8 w-8 mb-2 text-gray-300" />
-                    <p className="text-sm">你好！我是你的 AI 招聘助手。</p>
-                    <p className="text-xs mt-1">试试问我：帮我优化 JD、推荐评分维度...</p>
-                  </div>
-                )}
-                {messages.map((msg, i) => (
-                  <ChatMessage key={i} message={msg} onAction={onAction} />
-                ))}
-                {isLoading && messages[messages.length - 1]?.role !== 'assistant' && (
-                  <div className="flex justify-start mb-3">
-                    <div className="rounded-2xl rounded-bl-md px-3.5 py-2.5 bg-gray-100 text-gray-400 text-sm">
-                      <span className="inline-flex gap-1">
-                        <span className="animate-bounce">.</span>
-                        <span className="animate-bounce" style={{ animationDelay: '0.1s' }}>.</span>
-                        <span className="animate-bounce" style={{ animationDelay: '0.2s' }}>.</span>
-                      </span>
-                    </div>
-                  </div>
-                )}
-                <div ref={messagesEndRef} />
-              </div>
-
-              {/* Input area */}
-              <div className="border-t border-gray-100 px-3 py-2">
-                <div className="flex items-end gap-2">
-                  <textarea
-                    ref={inputRef}
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    placeholder="输入消息..."
-                    rows={1}
-                    className="flex-1 resize-none rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-300 max-h-24"
-                    style={{ minHeight: '38px' }}
-                  />
-                  <button
-                    onClick={handleSend}
-                    disabled={!input.trim() || isLoading}
-                    className="flex h-[38px] w-[38px] items-center justify-center rounded-xl bg-blue-500 text-white hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
-                  >
-                    <Send className="h-4 w-4" />
-                  </button>
+            )}
+            {messages.map((msg, i) => (
+              <ChatMessage key={i} message={msg} onAction={onAction} />
+            ))}
+            {isLoading && messages[messages.length - 1]?.role !== 'assistant' && (
+              <div className="flex justify-start mb-3">
+                <div className="rounded-2xl rounded-bl-md px-3.5 py-2.5 bg-gray-100 text-gray-400 text-sm">
+                  <span className="inline-flex gap-1">
+                    <span className="animate-bounce">.</span>
+                    <span className="animate-bounce" style={{ animationDelay: '0.1s' }}>.</span>
+                    <span className="animate-bounce" style={{ animationDelay: '0.2s' }}>.</span>
+                  </span>
                 </div>
               </div>
-            </>
-          )}
-        </div>
-    </>
+            )}
+            <div ref={messagesEndRef} />
+          </div>
+
+          {/* Input area */}
+          <div className="border-t border-gray-100 px-3 py-2">
+            <div className="flex items-end gap-2">
+              <textarea
+                ref={inputRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="输入消息..."
+                rows={1}
+                className="flex-1 resize-none rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-300 max-h-24"
+                style={{ minHeight: '38px' }}
+              />
+              <button
+                onClick={handleSend}
+                disabled={!input.trim() || isLoading}
+                className="flex h-[38px] w-[38px] items-center justify-center rounded-xl bg-blue-500 text-white hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
+              >
+                <Send className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Resize handle - bottom right corner */}
+      <div
+        onMouseDown={handleResizeStart}
+        className="absolute bottom-0 right-0 w-3 h-3 cursor-nwse-resize"
+        style={{ touchAction: 'none' }}
+      >
+        <svg
+          width="8"
+          height="8"
+          viewBox="0 0 8 8"
+          className="absolute bottom-0.5 right-0.5 text-gray-300"
+        >
+          <path d="M 6 8 L 8 6 M 4 8 L 8 4 M 2 8 L 8 2" stroke="currentColor" strokeWidth="1" />
+        </svg>
+      </div>
+    </div>
   );
 }
