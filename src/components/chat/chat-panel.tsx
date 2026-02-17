@@ -4,10 +4,8 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { X, Send, Sparkles, ArrowUpRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useChatContext } from './chat-context';
-import { useProfile } from '@/hooks/use-profile';
-import { PLAN_LIMITS } from '@/lib/constants';
+import { usePlanCheck } from '@/hooks/use-plan-check';
 import ReactMarkdown from 'react-markdown';
-import type { PlanTier } from '@/types';
 import Link from 'next/link';
 
 const MIN_WIDTH = 320;
@@ -85,7 +83,7 @@ function ChatMessage({ message, onAction }: {
 
 export function ChatPanel() {
   const { messages, isOpen, isLoading, toggleChat, sendMessage, onAction } = useChatContext();
-  const { profile, loading: profileLoading } = useProfile();
+  const { canChat, loading: planLoading } = usePlanCheck();
   const [input, setInput] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -101,9 +99,6 @@ export function ChatPanel() {
   // Resize state refs
   const resizing = useRef(false);
   const resizeStart = useRef({ x: 0, y: 0, width: 0, height: 0 });
-
-  const tier = (profile?.plan_tier || 'free') as PlanTier;
-  const canChat = PLAN_LIMITS[tier].ai_chat;
 
   // Initialize position to bottom-left on first open
   useEffect(() => {
@@ -210,7 +205,7 @@ export function ChatPanel() {
     }
   }
 
-  if (profileLoading) return null;
+  if (planLoading) return null;
   if (!isOpen) return null;
 
   return (

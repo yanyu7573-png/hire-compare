@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
-import { Upload, BarChart3, Users, ArrowLeft, FileText, Trash2, Pencil, Search, Sparkles, Undo2, Check, ChevronDown, ChevronUp, X, Save } from 'lucide-react';
+import { Upload, BarChart3, Users, ArrowLeft, FileText, Trash2, Pencil, Search, Sparkles, Undo2, Check, ChevronDown, ChevronUp, X, Save, MessageSquare } from 'lucide-react';
 import type { Project, Candidate, DimensionConfig, DimensionWeights } from '@/types';
 import { DEFAULT_DIMENSIONS, DEFAULT_WEIGHTS } from '@/lib/constants';
 import { WeightSliders } from '@/components/comparison/weight-sliders';
@@ -23,8 +23,8 @@ export default function ProjectDetailPage() {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [loading, setLoading] = useState(true);
   const supabase = createClient();
-  const { setPageContext, setOnAction } = useChatContext();
-  const { canJdEnhance } = usePlanCheck();
+  const { setPageContext, setOnAction, toggleChat } = useChatContext();
+  const { canJdEnhance, canChat } = usePlanCheck();
 
   // JD editing states
   const [editingJD, setEditingJD] = useState(false);
@@ -348,7 +348,17 @@ export default function ProjectDetailPage() {
                   <X className="h-4 w-4 mr-1" />
                   取消
                 </Button>
-                {canJdEnhance ? (
+                {canChat ? (
+                  <button
+                    type="button"
+                    onClick={toggleChat}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 hover:from-blue-600 hover:via-indigo-600 hover:to-purple-600 shadow-md hover:shadow-lg transition-all"
+                  >
+                    <MessageSquare className="h-4 w-4" />
+                    <Sparkles className="h-4 w-4" />
+                    通过 AI 对话优化
+                  </button>
+                ) : canJdEnhance ? (
                   <button
                     type="button"
                     onClick={handleEnhanceJD}
@@ -397,8 +407,19 @@ export default function ProjectDetailPage() {
             <p className="text-sm text-gray-400 mb-3">暂未设置职位描述</p>
           )}
 
-          {/* Prominent AI Enhance CTA — shown when not editing */}
-          {!editingJD && canJdEnhance && (
+          {/* Prominent AI CTA — shown when not editing */}
+          {!editingJD && canChat && (
+            <button
+              type="button"
+              onClick={toggleChat}
+              className="mt-4 w-full flex items-center justify-center gap-3 px-6 py-4 rounded-xl text-base font-bold text-white bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 hover:from-blue-600 hover:via-indigo-600 hover:to-purple-700 shadow-lg hover:shadow-xl transition-all ring-2 ring-indigo-200 hover:ring-indigo-300"
+            >
+              <MessageSquare className="h-5 w-5" />
+              <Sparkles className="h-5 w-5" />
+              <span>AI 对话助手 — 优化 JD、推荐维度、分析候选人</span>
+            </button>
+          )}
+          {!editingJD && !canChat && canJdEnhance && (
             <button
               type="button"
               onClick={handleEnhanceJD}
