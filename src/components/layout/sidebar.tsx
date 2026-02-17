@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { FolderOpen, Settings, CreditCard, Menu } from 'lucide-react';
+import { FolderOpen, Settings, CreditCard, Menu, MessageCircle } from 'lucide-react';
 import { LogoIcon } from '@/components/logo';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { useChatContext } from '@/components/chat/chat-context';
 
 const navItems = [
   { href: '/projects', label: '招聘项目', icon: FolderOpen },
@@ -52,6 +53,23 @@ function Logo() {
   );
 }
 
+function ChatButton({ onClose }: { onClose?: () => void }) {
+  const { toggleChat } = useChatContext();
+
+  return (
+    <button
+      onClick={() => {
+        toggleChat();
+        onClose?.();
+      }}
+      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-gray-500 hover:text-blue-700 hover:bg-gradient-to-r hover:from-blue-50 hover:to-cyan-50 transition-all duration-200"
+    >
+      <MessageCircle className="h-4 w-4" />
+      AI 助手
+    </button>
+  );
+}
+
 export function Sidebar() {
   return (
     <aside className="hidden md:flex md:w-60 md:flex-col md:border-r md:border-gray-100 md:bg-[#fafbfc]">
@@ -61,7 +79,8 @@ export function Sidebar() {
       <div className="flex-1 py-3">
         <NavLinks />
       </div>
-      <div className="px-4 py-4 border-t border-gray-100">
+      <div className="px-3 py-3 border-t border-gray-100 space-y-2">
+        <ChatButton />
         <p className="text-[11px] text-gray-300 text-center">Powered by Claude AI</p>
       </div>
     </aside>
@@ -84,6 +103,9 @@ export function MobileNav() {
         </div>
         <div className="py-3">
           <NavLinks onClose={() => setOpen(false)} />
+        </div>
+        <div className="px-3 py-3 border-t border-gray-100">
+          <ChatButton onClose={() => setOpen(false)} />
         </div>
       </SheetContent>
     </Sheet>

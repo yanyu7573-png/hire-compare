@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { MessageCircle, X, Send, Sparkles, ArrowUpRight } from 'lucide-react';
+import { X, Send, Sparkles, ArrowUpRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useChatContext } from './chat-context';
 import { useProfile } from '@/hooks/use-profile';
@@ -112,22 +112,12 @@ export function ChatPanel() {
 
   if (profileLoading) return null;
 
+  if (!isOpen) return null;
+
   return (
     <>
-      {/* Floating toggle button */}
-      {!isOpen && (
-        <button
-          onClick={toggleChat}
-          className="fixed bottom-6 right-6 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 text-white shadow-lg hover:shadow-xl hover:scale-105 transition-all"
-          title="AI 对话助手"
-        >
-          <MessageCircle className="h-5 w-5" />
-        </button>
-      )}
-
       {/* Chat panel */}
-      {isOpen && (
-        <div className="fixed bottom-6 right-6 z-50 flex flex-col w-[380px] h-[520px] rounded-2xl bg-white border border-gray-200 shadow-2xl overflow-hidden">
+      <div className="fixed bottom-6 left-64 z-50 flex flex-col w-[380px] h-[520px] rounded-2xl bg-white border border-gray-200 shadow-2xl overflow-hidden md:left-64 max-md:left-4">
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-blue-500 to-indigo-500 text-white">
             <div className="flex items-center gap-2">
@@ -212,7 +202,6 @@ export function ChatPanel() {
             </>
           )}
         </div>
-      )}
     </>
   );
 }
