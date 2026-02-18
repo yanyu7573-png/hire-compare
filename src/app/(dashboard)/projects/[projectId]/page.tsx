@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
-import { Upload, BarChart3, Users, ArrowLeft, FileText, Trash2, Pencil, Search, Sparkles, Undo2, Check, ChevronDown, ChevronUp, X, Save, MessageSquare } from 'lucide-react';
+import { Upload, BarChart3, Users, ArrowLeft, FileText, Trash2, Pencil, Loader2, Sparkles, Undo2, Check, ChevronDown, ChevronUp, X, Save, MessageSquare } from 'lucide-react';
 import type { Project, Candidate, DimensionConfig, DimensionWeights } from '@/types';
 import { DEFAULT_DIMENSIONS, DEFAULT_WEIGHTS } from '@/lib/constants';
 import { WeightSliders } from '@/components/comparison/weight-sliders';
@@ -96,6 +96,9 @@ export default function ProjectDetailPage() {
   }, [handleChatAction, setOnAction]);
 
   async function handleDeleteCandidate(candidateId: string) {
+    const confirmed = window.confirm('确定删除该候选人吗？此操作不可撤销。');
+    if (!confirmed) return;
+
     const { error } = await supabase.from('candidates').delete().eq('id', candidateId);
     if (error) {
       toast.error('删除失败');
@@ -367,12 +370,12 @@ export default function ProjectDetailPage() {
                   >
                     {enhancing ? (
                       <>
-                        <Search className="h-4 w-4 animate-spin" />
+                        <Loader2 className="h-4 w-4 animate-spin" />
                         正在搜索行业信息并优化...
                       </>
                     ) : (
                       <>
-                        <Search className="h-4 w-4" />
+                        <Sparkles className="h-4 w-4" />
                         <Sparkles className="h-4 w-4" />
                         AI 智能优化
                       </>
@@ -428,12 +431,12 @@ export default function ProjectDetailPage() {
             >
               {enhancing ? (
                 <>
-                  <Search className="h-5 w-5 animate-spin" />
+                  <Loader2 className="h-5 w-5 animate-spin" />
                   <span>正在搜索行业信息并优化...</span>
                 </>
               ) : (
                 <>
-                  <Search className="h-5 w-5" />
+                  <Sparkles className="h-5 w-5" />
                   <Sparkles className="h-5 w-5" />
                   <span>AI 智能优化 JD + 自动推荐评分维度</span>
                 </>
@@ -468,7 +471,7 @@ export default function ProjectDetailPage() {
       )}
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         <Card>
           <CardContent className="pt-4">
             <div className="text-2xl font-bold">{candidates.length}</div>

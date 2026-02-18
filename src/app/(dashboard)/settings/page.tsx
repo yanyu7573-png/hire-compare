@@ -12,7 +12,6 @@ import { ArrowUpRight } from 'lucide-react';
 import Link from 'next/link';
 import type { Profile, PlanTier } from '@/types';
 
-const ADMIN_EMAILS = ['632402161@qq.com', 'yanyu7573@gmail.com'];
 const TIER_OPTIONS: { value: PlanTier; label: string }[] = [
   { value: 'free', label: '免费版' },
   { value: 'basic', label: '基础版' },
@@ -25,22 +24,27 @@ export default function SettingsPage() {
   const [fullName, setFullName] = useState('');
   const [loading, setLoading] = useState(false);
   const [switchingTier, setSwitchingTier] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const supabase = createClient();
-
-  const isAdmin = profile?.email && ADMIN_EMAILS.includes(profile.email);
 
   async function handleSwitchTier(tier: PlanTier) {
     if (!profile || tier === profile.plan_tier) return;
     setSwitchingTier(true);
-    const { error } = await supabase
-      .from('profiles')
-      .update({ plan_tier: tier })
-      .eq('id', profile.id);
-    if (error) {
-      toast.error('切换失败');
-    } else {
-      setProfile({ ...profile, plan_tier: tier });
-      toast.success(`已切换到${TIER_OPTIONS.find(t => t.value === tier)?.label}`);
+    try {
+      const res = await fetch('/api/admin/switch-tier', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tier }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || '切换失败');
+      } else {
+        setProfile({ ...profile, plan_tier: tier });
+        toast.success(`已切换到${TIER_OPTIONS.find(t => t.value === tier)?.label}`);
+      }
+    } catch {
+      toast.error('网络错误');
     }
     setSwitchingTier(false);
   }
@@ -53,6 +57,17 @@ export default function SettingsPage() {
       if (data) {
         setProfile(data as Profile);
         setFullName(data.full_name || '');
+      }
+      // Probe admin status via API (will 403 if not admin)
+      try {
+        const res = await fetch('/api/admin/switch-tier', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tier: data?.plan_tier || 'free' }),
+        });
+        setIsAdmin(res.ok);
+      } catch {
+        setIsAdmin(false);
       }
     }
     loadProfile();
@@ -74,6 +89,8 @@ export default function SettingsPage() {
     setLoading(false);
   }
 
+  const tierLabel = TIER_OPTIONS.find(t => t.value === profile?.plan_tier)?.label || profile?.plan_tier || '';
+
   return (
     <div className="max-w-2xl">
       <h1 className="text-2xl font-bold mb-1">账号设置</h1>
@@ -85,12 +102,13 @@ export default function SettingsPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label>邮箱</Label>
-            <Input value={profile?.email || ''} disabled />
+            <Label htmlFor="settings-email">邮箱</Label>
+            <Input id="settings-email" value={profile?.email || ''} disabled />
           </div>
           <div className="space-y-2">
-            <Label>姓名</Label>
+            <Label htmlFor="settings-name">姓名</Label>
             <Input
+              id="settings-name"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               placeholder="您的姓名"
@@ -100,7 +118,7 @@ export default function SettingsPage() {
             <Label>套餐等级</Label>
             <div className="pt-1 flex items-center gap-3">
               <Badge variant="secondary" className="text-sm px-3 py-1">
-                {profile?.plan_tier === 'free' ? '免费版' : profile?.plan_tier === 'basic' ? '基础版' : profile?.plan_tier === 'pro' ? '专业版' : profile?.plan_tier === 'enterprise' ? '企业版' : profile?.plan_tier || ''}
+                {tierLabel}
               </Badge>
               <Link href="/billing" className="text-xs text-blue-500 hover:text-blue-600 flex items-center gap-0.5">
                 管理套餐 <ArrowUpRight className="h-3 w-3" />

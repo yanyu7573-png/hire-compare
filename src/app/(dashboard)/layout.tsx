@@ -1,8 +1,13 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { Sidebar } from '@/components/layout/sidebar';
 import { Header } from '@/components/layout/header';
 import { ChatWrapper } from '@/components/chat/chat-wrapper';
+
+export const metadata: Metadata = {
+  title: '工作台',
+};
 
 export default async function DashboardLayout({
   children,

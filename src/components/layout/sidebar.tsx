@@ -133,6 +133,8 @@ export function Sidebar() {
       <div
         onMouseDown={handleDragStart}
         onDoubleClick={handleDoubleClick}
+        role="separator"
+        aria-label="调整侧边栏宽度"
         className="absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-blue-400 transition-colors z-10"
       />
     </aside>

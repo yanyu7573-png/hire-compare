@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Upload, BarChart3, Download, Zap, Shield, Users, ArrowRight, Check, Menu, X, Sparkles } from 'lucide-react';
+import { Upload, BarChart3, Download, Zap, Shield, Users, ArrowRight, Check, Sparkles } from 'lucide-react';
 import { LogoIcon } from '@/components/logo';
 import { LandingMobileNav } from '@/components/layout/landing-mobile-nav';
+import { PLAN_LIMITS } from '@/lib/constants';
 
 const features = [
   {
@@ -45,18 +46,18 @@ const features = [
 
 const plans = [
   {
-    name: '免费版', price: '0', highlight: false,
+    name: PLAN_LIMITS.free.label, price: String(PLAN_LIMITS.free.price_monthly), highlight: false,
     features: [
-      { text: '10 个候选人永久额度', isNew: false },
+      { text: `${PLAN_LIMITS.free.total_quota} 个候选人永久额度`, isNew: false },
       { text: 'AI 解析评分', isNew: false },
       { text: '基础对比表格', isNew: false },
       { text: '不限项目数', isNew: false },
     ],
   },
   {
-    name: '基础版', price: '29', highlight: false,
+    name: PLAN_LIMITS.basic.label, price: String(PLAN_LIMITS.basic.price_monthly), highlight: false,
     features: [
-      { text: '15 个候选人/周', isNew: false },
+      { text: `${PLAN_LIMITS.basic.weekly_quota} 个候选人/周`, isNew: false },
       { text: 'AI 智能优化 JD', isNew: true },
       { text: 'AI 推荐评分维度', isNew: true },
       { text: '自定义权重', isNew: true },
@@ -64,9 +65,9 @@ const plans = [
     ],
   },
   {
-    name: '专业版', price: '79', highlight: true,
+    name: PLAN_LIMITS.pro.label, price: String(PLAN_LIMITS.pro.price_monthly), highlight: true,
     features: [
-      { text: '50 个候选人/周', isNew: false },
+      { text: `${PLAN_LIMITS.pro.weekly_quota} 个候选人/周`, isNew: false },
       { text: '导出 PDF / Excel', isNew: true },
       { text: 'AI 对话助手', isNew: true },
       { text: '包含基础版全部功能', isNew: false },
@@ -74,9 +75,9 @@ const plans = [
     ],
   },
   {
-    name: '企业版', price: '199', highlight: false,
+    name: PLAN_LIMITS.enterprise.label, price: String(PLAN_LIMITS.enterprise.price_monthly), highlight: false,
     features: [
-      { text: '70 个候选人/周', isNew: false },
+      { text: `${PLAN_LIMITS.enterprise.weekly_quota} 个候选人/周`, isNew: false },
       { text: '网络调研功能', isNew: true },
       { text: 'AI 高级模型 (Sonnet)', isNew: true },
       { text: '包含专业版全部功能', isNew: false },
@@ -152,7 +153,7 @@ export default function LandingPage() {
       {/* How it works */}
       <section className="py-20 px-6">
         <div className="max-w-4xl mx-auto">
-          <p className="text-sm font-semibold text-blue-600 text-center mb-3 tracking-wide uppercase">How it works</p>
+          <p className="text-sm font-semibold text-blue-600 text-center mb-3 tracking-wide">使用流程</p>
           <h2 className="text-3xl font-bold text-center mb-14 text-gray-900">三步完成候选人筛选</h2>
           <div className="grid md:grid-cols-3 gap-8">
             {steps.map((s) => (
@@ -171,7 +172,7 @@ export default function LandingPage() {
       {/* Features */}
       <section id="features" className="py-20 px-6 bg-white">
         <div className="max-w-6xl mx-auto">
-          <p className="text-sm font-semibold text-blue-600 text-center mb-3 tracking-wide uppercase">Features</p>
+          <p className="text-sm font-semibold text-blue-600 text-center mb-3 tracking-wide">核心功能</p>
           <h2 className="text-3xl font-bold text-center mb-14 text-gray-900">强大而简洁的功能</h2>
           <div className="grid md:grid-cols-3 gap-5">
             {features.map((feature) => (
@@ -193,7 +194,7 @@ export default function LandingPage() {
       {/* Pricing */}
       <section id="pricing" className="py-20 px-6">
         <div className="max-w-5xl mx-auto">
-          <p className="text-sm font-semibold text-blue-600 text-center mb-3 tracking-wide uppercase">Pricing</p>
+          <p className="text-sm font-semibold text-blue-600 text-center mb-3 tracking-wide">定价方案</p>
           <h2 className="text-3xl font-bold text-center mb-4 text-gray-900">选择适合你的套餐</h2>
           <p className="text-center text-gray-500 mb-14">所有套餐均包含 AI 解析和对比功能</p>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">

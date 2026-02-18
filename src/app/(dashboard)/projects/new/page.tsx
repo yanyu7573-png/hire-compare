@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { ArrowLeft, Sparkles, Search, Undo2, ChevronDown, ChevronUp, Check } from 'lucide-react';
+import { ArrowLeft, Sparkles, Loader2, Undo2, ChevronDown, ChevronUp, Check } from 'lucide-react';
 import Link from 'next/link';
 import { WeightSliders } from '@/components/comparison/weight-sliders';
 import { DEFAULT_DIMENSIONS, DEFAULT_WEIGHTS } from '@/lib/constants';
@@ -279,12 +279,12 @@ export default function NewProjectPage() {
               >
                 {enhancing ? (
                   <>
-                    <Search className="h-5 w-5 animate-spin" />
+                    <Loader2 className="h-5 w-5 animate-spin" />
                     <span>正在搜索行业信息并优化...</span>
                   </>
                 ) : (
                   <>
-                    <Search className="h-5 w-5" />
+                    <Sparkles className="h-5 w-5" />
                     <Sparkles className="h-5 w-5" />
                     <span>AI 智能优化 JD + 自动推荐评分维度</span>
                   </>

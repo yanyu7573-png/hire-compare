@@ -13,6 +13,8 @@ export function LandingMobileNav() {
     <div className="sm:hidden">
       <button
         onClick={() => setOpen(!open)}
+        aria-label={open ? '关闭菜单' : '打开菜单'}
+        aria-expanded={open}
         className="p-2 rounded-lg text-gray-600 hover:bg-gray-100 transition-colors"
       >
         {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}

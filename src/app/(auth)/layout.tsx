@@ -1,4 +1,10 @@
+import type { Metadata } from 'next';
+
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: '登录',
+};
 
 export default function AuthLayout({
   children,

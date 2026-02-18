@@ -59,6 +59,7 @@ export default function UploadPage() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
       toast.error('请先登录');
+      setProcessing(false);
       return;
     }
 
@@ -220,7 +221,7 @@ export default function UploadPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             {files.map((f, i) => (
-              <div key={i} className="flex items-center gap-3 p-3 rounded-lg border">
+              <div key={`${f.file.name}-${f.file.size}-${f.file.lastModified}`} className="flex items-center gap-3 p-3 rounded-lg border">
                 <FileText className="h-5 w-5 text-gray-400 shrink-0" />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">{f.file.name}</p>

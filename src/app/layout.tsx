@@ -14,7 +14,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "HireCompare — AI简历对比助手",
+  title: {
+    default: "HireCompare — AI简历对比助手",
+    template: "%s | HireCompare",
+  },
   description: "AI驱动的简历对比分析平台，帮助HR快速筛选最佳候选人",
 };
 

@@ -31,14 +31,7 @@ export async function updateSession(request: NextRequest) {
 
   const pathname = request.nextUrl.pathname;
 
-  // Protected routes
-  if (!user && pathname.startsWith('/(dashboard)')) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/login';
-    return NextResponse.redirect(url);
-  }
-
-  // Also check raw paths without route groups
+  // Protected routes — all dashboard paths
   if (!user && (
     pathname.startsWith('/projects') ||
     pathname.startsWith('/settings') ||
@@ -50,7 +43,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Redirect logged-in users away from auth pages
-  if (user && (pathname === '/login' || pathname === '/register')) {
+  if (user && (pathname === '/login' || pathname === '/register' || pathname === '/forgot-password')) {
     const url = request.nextUrl.clone();
     url.pathname = '/projects';
     return NextResponse.redirect(url);

@@ -100,13 +100,14 @@ export function ChatFab() {
     <button
       onMouseDown={handleMouseDown}
       onTouchStart={handleTouchStart}
+      aria-label="打开 AI 对话助手"
       className="fixed z-50 flex items-center justify-center rounded-full shadow-lg hover:shadow-xl transition-shadow select-none"
       style={{
         left: pos.x,
         top: pos.y,
         width: SIZE,
         height: SIZE,
-        background: 'linear-gradient(135deg, #3b82f6, #6366f1)',
+        background: 'linear-gradient(135deg, #3b82f6, #2563eb)',
         touchAction: 'none',
       }}
     >

@@ -229,6 +229,7 @@ export function ChatPanel() {
         </div>
         <button
           onClick={toggleChat}
+          aria-label="关闭对话"
           className="rounded-full p-1 hover:bg-white/20 transition-colors"
         >
           <X className="h-4 w-4" />
@@ -243,7 +244,7 @@ export function ChatPanel() {
           </div>
           <h3 className="font-semibold text-gray-900 mb-2">AI 对话助手</h3>
           <p className="text-sm text-gray-500 mb-4">
-            升级到企业版即可使用 AI 对话助手，帮你分析候选人、回答招聘相关问题。
+            升级到专业版或企业版即可使用 AI 对话助手，帮你分析候选人、回答招聘相关问题。
           </p>
           <Link href="/billing">
             <Button size="sm" className="gap-1.5">
@@ -296,6 +297,7 @@ export function ChatPanel() {
               <button
                 onClick={handleSend}
                 disabled={!input.trim() || isLoading}
+                aria-label="发送消息"
                 className="flex h-[38px] w-[38px] items-center justify-center rounded-xl bg-blue-500 text-white hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
               >
                 <Send className="h-4 w-4" />
@@ -308,6 +310,8 @@ export function ChatPanel() {
       {/* Resize handle - bottom right corner */}
       <div
         onMouseDown={handleResizeStart}
+        role="separator"
+        aria-label="调整窗口大小"
         className="absolute bottom-0 right-0 w-3 h-3 cursor-nwse-resize"
         style={{ touchAction: 'none' }}
       >

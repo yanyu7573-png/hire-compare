@@ -25,6 +25,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useChatContext } from '@/components/chat/chat-context';
+import { usePlanCheck } from '@/hooks/use-plan-check';
 
 export default function ComparePage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -37,6 +38,7 @@ export default function ComparePage() {
   const [scoring, setScoring] = useState(false);
   const supabase = createClient();
   const { setPageContext, setOnAction } = useChatContext();
+  const { canExport } = usePlanCheck();
 
   const loadData = useCallback(async () => {
     const [projectRes, candidatesRes] = await Promise.all([
@@ -234,33 +236,44 @@ export default function ComparePage() {
             <RefreshCw className={`h-4 w-4 mr-1 ${scoring ? 'animate-spin' : ''}`} />
             重新评分
           </Button>
-          <Button variant="outline" size="sm" onClick={() => handleExport('excel')}>
-            <Download className="h-4 w-4 mr-1" />
-            Excel
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm">
-                <FileText className="h-4 w-4 mr-1" />
-                PDF 报告
-                <ChevronDown className="h-3 w-3 ml-1" />
+          {canExport ? (
+            <>
+              <Button variant="outline" size="sm" onClick={() => handleExport('excel')}>
+                <Download className="h-4 w-4 mr-1" />
+                Excel
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem onClick={() => openPdfTemplate('comparison')}>
-                对比总览表
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => openPdfTemplate('ranking')}>
-                排名榜单
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => openPdfTemplate('candidate-all')}>
-                候选人详情报告
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => openPdfTemplate('interview')}>
-                面试评估表
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm">
+                    <FileText className="h-4 w-4 mr-1" />
+                    PDF 报告
+                    <ChevronDown className="h-3 w-3 ml-1" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuItem onClick={() => openPdfTemplate('comparison')}>
+                    对比总览表
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => openPdfTemplate('ranking')}>
+                    排名榜单
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => openPdfTemplate('candidate-all')}>
+                    候选人详情报告
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => openPdfTemplate('interview')}>
+                    面试评估表
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          ) : (
+            <Link href="/billing">
+              <Button variant="outline" size="sm" className="text-blue-600">
+                <Download className="h-4 w-4 mr-1" />
+                升级解锁导出
+              </Button>
+            </Link>
+          )}
         </div>
       </div>
 

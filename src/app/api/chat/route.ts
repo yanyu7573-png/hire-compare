@@ -19,14 +19,18 @@ export async function POST(request: NextRequest) {
 
     const { data: profile } = await supabase
       .from('profiles')
-      .select('plan_tier')
+      .select('plan_tier, plan_expires_at')
       .eq('id', user.id)
       .single();
 
-    const tier = (profile?.plan_tier || 'free') as PlanTier;
+    const rawTier = (profile?.plan_tier || 'free') as PlanTier;
+    const isExpired = rawTier !== 'free' && profile?.plan_expires_at
+      ? new Date(profile.plan_expires_at) < new Date()
+      : false;
+    const tier = isExpired ? 'free' as PlanTier : rawTier;
 
-    if (tier === 'free') {
-      return new Response(JSON.stringify({ error: 'AI 对话功能需要升级到基础版或以上套餐' }), {
+    if (!CHAT_MODEL[tier]) {
+      return new Response(JSON.stringify({ error: 'AI 对话功能需要升级到专业版或以上套餐' }), {
         status: 403,
         headers: { 'Content-Type': 'application/json' },
       });

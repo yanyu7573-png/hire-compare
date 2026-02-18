@@ -55,14 +55,24 @@ export default function BillingPage() {
     }
   }, []);
 
-  // Poll payment status
+  // Poll payment status (max 10 minutes)
   useEffect(() => {
     if (!dialogOpen || !paymentInfo) {
       stopPolling();
       return;
     }
 
+    const startTime = Date.now();
+    const MAX_POLL_MS = 10 * 60 * 1000; // 10 minutes
+
     pollingRef.current = setInterval(async () => {
+      if (Date.now() - startTime > MAX_POLL_MS) {
+        stopPolling();
+        setDialogOpen(false);
+        setPaymentInfo(null);
+        toast.error('支付超时，请重新下单');
+        return;
+      }
       try {
         const res = await fetch('/api/payment/status', {
           method: 'POST',

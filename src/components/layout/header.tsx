@@ -45,7 +45,7 @@ export function Header({ email, fullName }: HeaderProps) {
         <UsageBadge />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="relative h-9 w-9 rounded-full p-0">
+            <Button variant="ghost" className="relative h-9 w-9 rounded-full p-0" aria-label="用户菜单">
               <Avatar className="h-9 w-9">
                 <AvatarFallback className="bg-gradient-to-br from-blue-500 to-blue-400 text-white text-xs font-semibold">
                   {initials}
