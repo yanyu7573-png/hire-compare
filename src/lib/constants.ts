@@ -68,7 +68,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     custom_weights: true,
     export: true,
     web_research: false,
-    ai_chat: false,
+    ai_chat: true,
     price_monthly: 79,
     label: '专业版',
   },
@@ -95,7 +95,7 @@ export const QUOTA_PACKS = [
 export const CHAT_MODEL: Record<PlanTier, string> = {
   free: '',
   basic: 'claude-haiku-4-5-20251001',
-  pro: 'claude-sonnet-4-5-20250929',
+  pro: 'claude-haiku-4-5-20251001',
   enterprise: 'claude-sonnet-4-5-20250929',
 };
 
