@@ -46,7 +46,7 @@ export default function ProjectDetailPage() {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [loading, setLoading] = useState(true);
   const supabase = createClient();
-  const { setPageContext, setOnAction, toggleChat } = useChatContext();
+  const { setPageContext, setOnAction, toggleChat, openAndSend } = useChatContext();
   const { canJdEnhance, canChat } = usePlanCheck();
 
   // Project inline editing
@@ -648,12 +648,12 @@ export default function ProjectDetailPage() {
                 {canChat ? (
                   <button
                     type="button"
-                    onClick={toggleChat}
+                    onClick={() => openAndSend('帮我优化当前的 JD，并推荐合适的评分维度和权重')}
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 shadow-md hover:shadow-lg transition-all"
                   >
                     <MessageSquare className="h-4 w-4" />
                     <Sparkles className="h-4 w-4" />
-                    通过 AI 对话优化
+                    AI 一键优化 JD
                   </button>
                 ) : canJdEnhance ? (
                   <button
@@ -705,15 +705,23 @@ export default function ProjectDetailPage() {
           )}
 
           {!editingJD && canChat && (
-            <button
-              type="button"
-              onClick={toggleChat}
-              className="mt-4 w-full flex items-center justify-center gap-3 px-6 py-4 rounded-xl text-base font-bold text-white bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 shadow-lg hover:shadow-xl transition-all ring-2 ring-blue-200 hover:ring-blue-300"
-            >
-              <MessageSquare className="h-5 w-5" />
-              <Sparkles className="h-5 w-5" />
-              <span>AI 对话助手 — 优化 JD、推荐维度、分析候选人</span>
-            </button>
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {[
+                { label: 'AI 优化 JD', message: '帮我优化当前的 JD，并推荐合适的评分维度和权重' },
+                { label: '推荐评分维度', message: '根据当前 JD，推荐最合适的评分维度和权重' },
+                { label: '分析候选人', message: '帮我分析当前所有候选人的优劣势' },
+              ].map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => openAndSend(item.message)}
+                  className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 shadow-md hover:shadow-lg transition-all"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  <span>{item.label}</span>
+                </button>
+              ))}
+            </div>
           )}
           {!editingJD && !canChat && canJdEnhance && (
             <button

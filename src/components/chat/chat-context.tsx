@@ -36,6 +36,7 @@ interface ChatContextValue {
   isLoading: boolean;
   pageContext: PageContext;
   toggleChat: () => void;
+  openAndSend: (content: string) => void;
   sendMessage: (content: string) => Promise<void>;
   setPageContext: (ctx: Partial<PageContext>) => void;
   onAction?: (type: string, payload: any) => void;
@@ -61,6 +62,14 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
   const toggleChat = useCallback(() => {
     setIsOpen((prev) => !prev);
+  }, []);
+
+  // Queue a message to send after chat opens
+  const pendingMessageRef = useRef<string | null>(null);
+
+  const openAndSend = useCallback((content: string) => {
+    pendingMessageRef.current = content;
+    setIsOpen(true);
   }, []);
 
   const setPageContext = useCallback((ctx: Partial<PageContext>) => {
@@ -168,6 +177,17 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     }
   }, [messages]);
 
+  // Send pending message after chat opens
+  useEffect(() => {
+    if (isOpen && pendingMessageRef.current && !isLoading) {
+      const msg = pendingMessageRef.current;
+      pendingMessageRef.current = null;
+      // Small delay so the panel renders first
+      const t = setTimeout(() => sendMessage(msg), 200);
+      return () => clearTimeout(t);
+    }
+  }, [isOpen, isLoading, sendMessage]);
+
   return (
     <ChatContext.Provider
       value={{
@@ -176,6 +196,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         pageContext,
         toggleChat,
+        openAndSend,
         sendMessage,
         setPageContext,
         onAction: onActionRef.current,
