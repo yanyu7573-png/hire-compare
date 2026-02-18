@@ -33,11 +33,10 @@ export async function POST(request: NextRequest) {
     const { data: candidates } = await supabase
       .from('candidates')
       .select('*')
-      .in('id', candidateIds)
-      .is('ai_scores', null);
+      .in('id', candidateIds);
 
     if (!candidates?.length) {
-      return NextResponse.json({ message: '所有候选人已评分' });
+      return NextResponse.json({ message: '没有找到候选人' });
     }
 
     const claude = getClaudeClient();
