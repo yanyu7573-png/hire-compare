@@ -5,13 +5,18 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Plus, FolderOpen, Users, Calendar } from 'lucide-react';
 import type { Project } from '@/types';
 import { formatDistanceToNow } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
 
+interface ProjectWithCount extends Project {
+  candidates: { count: number }[];
+}
+
 export default function ProjectsPage() {
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [projects, setProjects] = useState<ProjectWithCount[]>([]);
   const [loading, setLoading] = useState(true);
   const supabase = createClient();
 
@@ -19,9 +24,9 @@ export default function ProjectsPage() {
     async function loadProjects() {
       const { data } = await supabase
         .from('projects')
-        .select('*')
+        .select('*, candidates(count)')
         .order('created_at', { ascending: false });
-      setProjects((data as Project[]) || []);
+      setProjects((data as ProjectWithCount[]) || []);
       setLoading(false);
     }
     loadProjects();
@@ -29,8 +34,30 @@ export default function ProjectsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+      <div>
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <Skeleton className="h-8 w-40 mb-2" />
+            <Skeleton className="h-4 w-56" />
+          </div>
+          <Skeleton className="h-10 w-28" />
+        </div>
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[1, 2, 3].map((i) => (
+            <Card key={i}>
+              <CardHeader>
+                <Skeleton className="h-5 w-40 mb-2" />
+                <Skeleton className="h-4 w-full" />
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-center gap-4">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-4 w-20" />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       </div>
     );
   }
@@ -66,38 +93,45 @@ export default function ProjectsPage() {
         </Card>
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {projects.map((project) => (
-            <Link key={project.id} href={`/projects/${project.id}`}>
-              <Card className="hover:shadow-md hover:shadow-blue-100/60 hover:border-blue-200 transition-all cursor-pointer h-full">
-                <CardHeader>
-                  <CardTitle className="text-lg">{project.name}</CardTitle>
-                  {project.description && (
-                    <CardDescription className="line-clamp-2">
-                      {project.description}
-                    </CardDescription>
-                  )}
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center gap-4 text-sm text-gray-500">
-                    <span className="flex items-center gap-1">
-                      <Calendar className="h-3.5 w-3.5" />
-                      {formatDistanceToNow(new Date(project.created_at), {
-                        addSuffix: true,
-                        locale: zhCN,
-                      })}
-                    </span>
-                  </div>
-                  {project.jd_parsed && (
-                    <div className="mt-2">
-                      <span className="inline-block bg-blue-50 text-blue-700 text-xs px-2 py-0.5 rounded">
-                        {(project.jd_parsed as any).title || 'JD已解析'}
+          {projects.map((project) => {
+            const candidateCount = project.candidates?.[0]?.count ?? 0;
+            return (
+              <Link key={project.id} href={`/projects/${project.id}`}>
+                <Card className="hover:shadow-md hover:shadow-blue-100/60 hover:border-blue-200 transition-all cursor-pointer h-full">
+                  <CardHeader>
+                    <CardTitle className="text-lg">{project.name}</CardTitle>
+                    {project.description && (
+                      <CardDescription className="line-clamp-2">
+                        {project.description}
+                      </CardDescription>
+                    )}
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex items-center gap-4 text-sm text-gray-500">
+                      <span className="flex items-center gap-1">
+                        <Calendar className="h-3.5 w-3.5" />
+                        {formatDistanceToNow(new Date(project.created_at), {
+                          addSuffix: true,
+                          locale: zhCN,
+                        })}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Users className="h-3.5 w-3.5" />
+                        {candidateCount} 位候选人
                       </span>
                     </div>
-                  )}
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
+                    {project.jd_parsed && (
+                      <div className="mt-2">
+                        <span className="inline-block bg-blue-50 text-blue-700 text-xs px-2 py-0.5 rounded">
+                          {(project.jd_parsed as any).title || 'JD已解析'}
+                        </span>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </Link>
+            );
+          })}
         </div>
       )}
     </div>

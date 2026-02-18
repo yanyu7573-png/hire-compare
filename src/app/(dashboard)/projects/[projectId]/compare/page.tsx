@@ -6,12 +6,15 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ComparisonTable } from '@/components/comparison/comparison-table';
 import { WeightSliders } from '@/components/comparison/weight-sliders';
-import { ArrowLeft, Download, RefreshCw, Save, FileText, ChevronDown } from 'lucide-react';
+import { CandidateRadarChart } from '@/components/comparison/radar-chart';
+import { ScoreBarChart } from '@/components/comparison/score-bar-chart';
+import { ArrowLeft, Download, RefreshCw, Save, FileText, ChevronDown, Camera, History } from 'lucide-react';
 import { toast } from 'sonner';
 import { DEFAULT_WEIGHTS, DEFAULT_DIMENSIONS, calculateWeightedScore } from '@/lib/constants';
-import type { Candidate, DimensionConfig, DimensionWeights, Project } from '@/types';
+import type { Candidate, Comparison, ComparisonResult, DimensionConfig, DimensionWeights, CandidateScores, Project } from '@/types';
 import {
   templateComparison,
   templateCandidateDetail,
@@ -36,12 +39,14 @@ export default function ComparePage() {
   const [weights, setWeights] = useState<DimensionWeights>(DEFAULT_WEIGHTS);
   const [loading, setLoading] = useState(true);
   const [scoring, setScoring] = useState(false);
+  const [snapshots, setSnapshots] = useState<Comparison[]>([]);
+  const [savingSnapshot, setSavingSnapshot] = useState(false);
   const supabase = createClient();
   const { setPageContext, setOnAction } = useChatContext();
   const { canExport } = usePlanCheck();
 
   const loadData = useCallback(async () => {
-    const [projectRes, candidatesRes] = await Promise.all([
+    const [projectRes, candidatesRes, snapshotsRes] = await Promise.all([
       supabase.from('projects').select('*').eq('id', projectId).single(),
       supabase
         .from('candidates')
@@ -49,6 +54,11 @@ export default function ComparePage() {
         .eq('project_id', projectId)
         .eq('status', 'ready')
         .order('created_at'),
+      supabase
+        .from('comparisons')
+        .select('*')
+        .eq('project_id', projectId)
+        .order('created_at', { ascending: false }),
     ]);
     const proj = projectRes.data as Project | null;
     setProject(proj);
@@ -59,6 +69,7 @@ export default function ComparePage() {
       setWeights(proj.dimension_weights as DimensionWeights);
     }
     setCandidates((candidatesRes.data as Candidate[]) || []);
+    setSnapshots((snapshotsRes.data as Comparison[]) || []);
     setLoading(false);
   }, [projectId, supabase]);
 
@@ -102,6 +113,59 @@ export default function ComparePage() {
     }
   }
 
+  async function saveSnapshot() {
+    setSavingSnapshot(true);
+    try {
+      const scored = candidates.filter((c) => c.ai_scores);
+      const results: ComparisonResult[] = scored
+        .map((c) => {
+          const scores = c.ai_scores as CandidateScores;
+          const weightedTotal = calculateWeightedScore(scores, weights);
+          return {
+            candidate_id: c.id,
+            candidate_name: c.parsed_data ? (c.parsed_data as any).name : c.file_name,
+            scores,
+            weighted_total: weightedTotal,
+            rank: 0,
+            highlights: c.highlights || [],
+          };
+        })
+        .sort((a, b) => b.weighted_total - a.weighted_total);
+
+      results.forEach((r, i) => { r.rank = i + 1; });
+
+      const name = `对比快照 ${new Date().toLocaleString('zh-CN')}`;
+
+      const { error } = await supabase.from('comparisons').insert({
+        project_id: projectId,
+        name,
+        candidate_ids: scored.map((c) => c.id),
+        weights_snapshot: weights,
+        results_snapshot: results,
+      });
+
+      if (error) throw error;
+
+      toast.success('快照已保存');
+      // Reload snapshots
+      const { data } = await supabase
+        .from('comparisons')
+        .select('*')
+        .eq('project_id', projectId)
+        .order('created_at', { ascending: false });
+      setSnapshots((data as Comparison[]) || []);
+    } catch (err: any) {
+      toast.error('保存快照失败: ' + (err?.message || ''));
+    } finally {
+      setSavingSnapshot(false);
+    }
+  }
+
+  function loadSnapshot(snapshot: Comparison) {
+    setWeights(snapshot.weights_snapshot);
+    toast.success(`已加载快照: ${snapshot.name}`);
+  }
+
   async function rescoreAll() {
     if (!project?.job_description) {
       toast.error('请先在项目中添加职位描述');
@@ -138,7 +202,6 @@ export default function ComparePage() {
     } else if (template === 'interview') {
       html = templateInterview(name, candidates, weights, dimensions);
     } else {
-      // candidate-all: generate all candidate details in one page
       const scored = candidates
         .filter((c) => c.ai_scores)
         .sort((a, b) => {
@@ -150,12 +213,9 @@ export default function ComparePage() {
         toast.error('没有已评分的候选人');
         return;
       }
-      // Use first candidate as base, open each in separate window
       html = templateCandidateDetail(name, scored[0], weights, dimensions);
-      // If multiple candidates, append remaining
       if (scored.length > 1) {
         const parts = scored.map((c) => templateCandidateDetail(name, c, weights, dimensions));
-        // Merge all into one HTML: take first full page, then extract report divs from others
         html = parts[0];
         for (let i = 1; i < parts.length; i++) {
           const reportMatch = parts[i].match(/<div class="report"[\s\S]*?<\/div>\s*<\/body>/);
@@ -181,7 +241,6 @@ export default function ComparePage() {
       if (format === 'pdf') {
         openPdfTemplate('comparison');
       } else {
-        // Excel still via server API
         const res = await fetch(`/api/export/excel`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -232,6 +291,28 @@ export default function ComparePage() {
           </p>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={saveSnapshot} disabled={savingSnapshot}>
+            <Camera className={`h-4 w-4 mr-1`} />
+            {savingSnapshot ? '保存中...' : '保存快照'}
+          </Button>
+          {snapshots.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm">
+                  <History className="h-4 w-4 mr-1" />
+                  历史快照
+                  <ChevronDown className="h-3 w-3 ml-1" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                {snapshots.slice(0, 10).map((s) => (
+                  <DropdownMenuItem key={s.id} onClick={() => loadSnapshot(s)}>
+                    <span className="truncate">{s.name}</span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           <Button variant="outline" size="sm" onClick={rescoreAll} disabled={scoring}>
             <RefreshCw className={`h-4 w-4 mr-1 ${scoring ? 'animate-spin' : ''}`} />
             重新评分
@@ -276,6 +357,31 @@ export default function ComparePage() {
           )}
         </div>
       </div>
+
+      {/* Charts */}
+      <Card className="mb-6">
+        <CardContent className="pt-4">
+          <Tabs defaultValue="radar">
+            <TabsList>
+              <TabsTrigger value="radar">雷达图</TabsTrigger>
+              <TabsTrigger value="bar">总分对比</TabsTrigger>
+            </TabsList>
+            <TabsContent value="radar">
+              <CandidateRadarChart
+                candidates={candidates}
+                dimensions={dimensions}
+                weights={weights}
+              />
+            </TabsContent>
+            <TabsContent value="bar">
+              <ScoreBarChart
+                candidates={candidates}
+                weights={weights}
+              />
+            </TabsContent>
+          </Tabs>
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6">
         {/* Weight Sliders */}

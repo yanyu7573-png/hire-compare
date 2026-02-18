@@ -7,8 +7,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Lock } from 'lucide-react';
 import Link from 'next/link';
 import type { Profile, PlanTier } from '@/types';
 
@@ -23,8 +24,15 @@ export default function SettingsPage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [fullName, setFullName] = useState('');
   const [loading, setLoading] = useState(false);
+  const [pageLoading, setPageLoading] = useState(true);
   const [switchingTier, setSwitchingTier] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+
+  // Password change
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
+
   const supabase = createClient();
 
   async function handleSwitchTier(tier: PlanTier) {
@@ -52,7 +60,10 @@ export default function SettingsPage() {
   useEffect(() => {
     async function loadProfile() {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      if (!user) {
+        setPageLoading(false);
+        return;
+      }
       const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
       if (data) {
         setProfile(data as Profile);
@@ -69,6 +80,7 @@ export default function SettingsPage() {
       } catch {
         setIsAdmin(false);
       }
+      setPageLoading(false);
     }
     loadProfile();
   }, [supabase]);
@@ -89,13 +101,73 @@ export default function SettingsPage() {
     setLoading(false);
   }
 
+  async function handleChangePassword() {
+    if (!newPassword.trim()) {
+      toast.error('请输入新密码');
+      return;
+    }
+    if (newPassword.length < 6) {
+      toast.error('密码至少需要 6 个字符');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error('两次输入的密码不一致');
+      return;
+    }
+
+    setChangingPassword(true);
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) {
+      toast.error('修改密码失败: ' + error.message);
+    } else {
+      toast.success('密码已修改');
+      setNewPassword('');
+      setConfirmPassword('');
+    }
+    setChangingPassword(false);
+  }
+
+  if (pageLoading) {
+    return (
+      <div className="max-w-2xl space-y-6">
+        <div>
+          <Skeleton className="h-8 w-32 mb-2" />
+          <Skeleton className="h-4 w-56" />
+        </div>
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-6 w-24 mb-1" />
+            <Skeleton className="h-4 w-40" />
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-32" />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-6 w-24 mb-1" />
+            <Skeleton className="h-4 w-40" />
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-32" />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   const tierLabel = TIER_OPTIONS.find(t => t.value === profile?.plan_tier)?.label || profile?.plan_tier || '';
 
   return (
     <div className="max-w-2xl">
       <h1 className="text-2xl font-bold mb-1">账号设置</h1>
       <p className="text-gray-500 text-sm mb-6">管理您的个人资料和账号偏好</p>
-      <Card>
+
+      <Card className="mb-6">
         <CardHeader>
           <CardTitle>个人资料</CardTitle>
           <CardDescription>管理您的账号信息</CardDescription>
@@ -150,6 +222,46 @@ export default function SettingsPage() {
             className="bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white shadow-sm"
           >
             {loading ? '保存中...' : '保存修改'}
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Password Change */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Lock className="h-4 w-4" />
+            修改密码
+          </CardTitle>
+          <CardDescription>更新您的登录密码</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="new-password">新密码</Label>
+            <Input
+              id="new-password"
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="至少 6 个字符"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="confirm-password">确认密码</Label>
+            <Input
+              id="confirm-password"
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="再次输入新密码"
+            />
+          </div>
+          <Button
+            onClick={handleChangePassword}
+            disabled={changingPassword || !newPassword.trim()}
+            variant="outline"
+          >
+            {changingPassword ? '修改中...' : '修改密码'}
           </Button>
         </CardContent>
       </Card>

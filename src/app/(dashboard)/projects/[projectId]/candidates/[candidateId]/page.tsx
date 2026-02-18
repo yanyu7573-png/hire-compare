@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ScoreBadge } from '@/components/comparison/score-badge';
 import { HighlightTags } from '@/components/comparison/highlight-tags';
 import {
@@ -21,10 +22,13 @@ import {
   Globe,
   Search,
   Loader2,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import type { Candidate, ParsedResume, CandidateScores, CandidateScoreReasons, DimensionConfig } from '@/types';
 import { DEFAULT_DIMENSIONS } from '@/lib/constants';
 import { useChatContext } from '@/components/chat/chat-context';
+import { usePlanCheck } from '@/hooks/use-plan-check';
 import { toast } from 'sonner';
 
 export default function CandidateDetailPage() {
@@ -34,18 +38,24 @@ export default function CandidateDetailPage() {
   const [dimensions, setDimensions] = useState<DimensionConfig[]>(DEFAULT_DIMENSIONS);
   const [loading, setLoading] = useState(true);
   const [researching, setResearching] = useState(false);
+  const [allCandidateIds, setAllCandidateIds] = useState<string[]>([]);
   const supabase = createClient();
   const { setPageContext } = useChatContext();
+  const { canUseResearch } = usePlanCheck();
 
   useEffect(() => {
     async function load() {
-      const [{ data: candidateData }, { data: projectData }] = await Promise.all([
+      const [{ data: candidateData }, { data: projectData }, { data: siblingsData }] = await Promise.all([
         supabase.from('candidates').select('*').eq('id', candidateId).eq('project_id', projectId).single(),
         supabase.from('projects').select('dimensions').eq('id', projectId).single(),
+        supabase.from('candidates').select('id').eq('project_id', projectId).order('created_at'),
       ]);
       setCandidate(candidateData as Candidate | null);
       if (projectData?.dimensions) {
         setDimensions(projectData.dimensions);
+      }
+      if (siblingsData) {
+        setAllCandidateIds(siblingsData.map((s: any) => s.id));
       }
       setLoading(false);
     }
@@ -84,10 +94,28 @@ export default function CandidateDetailPage() {
     setResearching(false);
   }
 
+  // Navigation
+  const currentIdx = allCandidateIds.indexOf(candidateId);
+  const prevId = currentIdx > 0 ? allCandidateIds[currentIdx - 1] : null;
+  const nextId = currentIdx < allCandidateIds.length - 1 ? allCandidateIds[currentIdx + 1] : null;
+
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+      <div className="max-w-4xl space-y-6">
+        <Skeleton className="h-5 w-24" />
+        <div className="flex items-start justify-between">
+          <div className="space-y-2">
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="h-4 w-72" />
+          </div>
+          <Skeleton className="h-10 w-28" />
+        </div>
+        <Skeleton className="h-24 w-full rounded-xl" />
+        <Skeleton className="h-40 w-full rounded-xl" />
+        <div className="grid md:grid-cols-2 gap-6">
+          <Skeleton className="h-48 rounded-xl" />
+          <Skeleton className="h-48 rounded-xl" />
+        </div>
       </div>
     );
   }
@@ -102,13 +130,52 @@ export default function CandidateDetailPage() {
 
   return (
     <div className="max-w-4xl">
-      <Link
-        href={`/projects/${projectId}`}
-        className="text-sm text-gray-500 hover:text-gray-700 flex items-center gap-1 mb-4"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        返回项目
-      </Link>
+      <div className="flex items-center justify-between mb-4">
+        <Link
+          href={`/projects/${projectId}`}
+          className="text-sm text-gray-500 hover:text-gray-700 flex items-center gap-1"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          返回项目
+        </Link>
+
+        {/* Prev / Current / Next navigation */}
+        {allCandidateIds.length > 1 && (
+          <div className="flex items-center gap-2 text-sm">
+            {prevId ? (
+              <Link
+                href={`/projects/${projectId}/candidates/${prevId}`}
+                className="flex items-center gap-1 text-gray-500 hover:text-gray-700"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                上一位
+              </Link>
+            ) : (
+              <span className="flex items-center gap-1 text-gray-300">
+                <ChevronLeft className="h-4 w-4" />
+                上一位
+              </span>
+            )}
+            <span className="text-gray-400 px-2">
+              第 {currentIdx + 1} / {allCandidateIds.length} 位
+            </span>
+            {nextId ? (
+              <Link
+                href={`/projects/${projectId}/candidates/${nextId}`}
+                className="flex items-center gap-1 text-gray-500 hover:text-gray-700"
+              >
+                下一位
+                <ChevronRight className="h-4 w-4" />
+              </Link>
+            ) : (
+              <span className="flex items-center gap-1 text-gray-300">
+                下一位
+                <ChevronRight className="h-4 w-4" />
+              </span>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Header */}
       <div className="flex items-start justify-between mb-6">
@@ -135,14 +202,24 @@ export default function CandidateDetailPage() {
             )}
           </div>
         </div>
-        <Button variant="outline" onClick={handleResearch} disabled={researching}>
-          {researching ? (
-            <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-          ) : (
-            <Search className="h-4 w-4 mr-1" />
-          )}
-          网络调研
-        </Button>
+        {canUseResearch ? (
+          <Button variant="outline" onClick={handleResearch} disabled={researching}>
+            {researching ? (
+              <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+            ) : (
+              <Search className="h-4 w-4 mr-1" />
+            )}
+            网络调研
+          </Button>
+        ) : (
+          <Link href="/billing">
+            <Button variant="outline" className="text-gray-400" disabled>
+              <Search className="h-4 w-4 mr-1" />
+              网络调研
+              <Badge variant="secondary" className="ml-2 text-[10px] px-1.5 py-0">企业版</Badge>
+            </Button>
+          </Link>
+        )}
       </div>
 
       {/* Highlights */}

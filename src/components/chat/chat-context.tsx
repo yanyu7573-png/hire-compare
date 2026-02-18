@@ -1,7 +1,34 @@
 'use client';
 
-import { createContext, useContext, useState, useCallback, useRef } from 'react';
+import { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
 import type { ChatMessage, PageContext } from '@/types';
+
+const MAX_STORED_MESSAGES = 50;
+const STORAGE_PREFIX = 'hc_chat_';
+
+function loadMessages(projectId: string): ChatMessage[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(`${STORAGE_PREFIX}${projectId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.slice(-MAX_STORED_MESSAGES) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveMessages(projectId: string, messages: ChatMessage[]) {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(
+      `${STORAGE_PREFIX}${projectId}`,
+      JSON.stringify(messages.slice(-MAX_STORED_MESSAGES))
+    );
+  } catch {
+    // Storage full or unavailable
+  }
+}
 
 interface ChatContextValue {
   messages: ChatMessage[];
@@ -30,6 +57,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const pageContextRef = useRef<PageContext>({ path: '/' });
   const [pageContext, setPageContextState] = useState<PageContext>({ path: '/' });
   const onActionRef = useRef<((type: string, payload: any) => void) | undefined>(undefined);
+  const lastProjectIdRef = useRef<string | undefined>(undefined);
 
   const toggleChat = useCallback(() => {
     setIsOpen((prev) => !prev);
@@ -39,9 +67,30 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     setPageContextState((prev) => {
       const next = { ...prev, ...ctx };
       pageContextRef.current = next;
+
+      // If project changed, load messages from localStorage
+      const newProjectId = next.project?.id;
+      if (newProjectId && newProjectId !== lastProjectIdRef.current) {
+        lastProjectIdRef.current = newProjectId;
+        const stored = loadMessages(newProjectId);
+        if (stored.length > 0) {
+          setMessages(stored);
+        } else {
+          setMessages([]);
+        }
+      }
+
       return next;
     });
   }, []);
+
+  // Persist messages to localStorage when they change
+  useEffect(() => {
+    const projectId = pageContextRef.current.project?.id;
+    if (projectId && messages.length > 0) {
+      saveMessages(projectId, messages);
+    }
+  }, [messages]);
 
   const setOnAction = useCallback((handler: ((type: string, payload: any) => void) | undefined) => {
     onActionRef.current = handler;

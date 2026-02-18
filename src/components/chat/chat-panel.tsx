@@ -261,7 +261,18 @@ export function ChatPanel() {
               <div className="flex flex-col items-center justify-center h-full text-center text-gray-400">
                 <Sparkles className="h-8 w-8 mb-2 text-gray-300" />
                 <p className="text-sm">你好！我是你的 AI 招聘助手。</p>
-                <p className="text-xs mt-1">试试问我：帮我优化 JD、推荐评分维度...</p>
+                <p className="text-xs mt-1 mb-3">试试问我：</p>
+                <div className="flex flex-wrap gap-1.5 justify-center max-w-[280px]">
+                  {['帮我优化 JD', '推荐评分维度', '分析候选人优劣势', '建议面试问题'].map((chip) => (
+                    <button
+                      key={chip}
+                      onClick={() => { setInput(''); sendMessage(chip); }}
+                      className="px-3 py-1.5 text-xs rounded-full border border-blue-200 text-blue-600 bg-blue-50 hover:bg-blue-100 transition-colors"
+                    >
+                      {chip}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
             {messages.map((msg, i) => (

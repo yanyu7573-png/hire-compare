@@ -1,8 +1,15 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
 import { Upload, BarChart3, Download, Zap, Shield, Users, ArrowRight, Check, Sparkles } from 'lucide-react';
 import { LogoIcon } from '@/components/logo';
 import { LandingMobileNav } from '@/components/layout/landing-mobile-nav';
+import { StatsCounter } from '@/components/landing/stats-counter';
 import { PLAN_LIMITS } from '@/lib/constants';
 
 const features = [
@@ -39,7 +46,7 @@ const features = [
   {
     icon: Users,
     title: '网络调研',
-    description: '专业版支持自动调研候选人公开信息，全方位了解候选人背景',
+    description: '企业版支持自动调研候选人公开信息，全方位了解候选人背景',
     gradient: 'from-sky-500 to-blue-600',
   },
 ];
@@ -90,6 +97,33 @@ const steps = [
   { step: '01', title: '创建项目', desc: '粘贴职位描述，AI自动提取关键需求' },
   { step: '02', title: '上传简历', desc: '拖拽上传PDF/Word简历，支持批量处理' },
   { step: '03', title: '查看对比', desc: '多维度评分表格，调整权重实时排序' },
+];
+
+const faqs = [
+  {
+    q: '支持哪些简历格式？',
+    a: '目前支持 PDF 和 Word（.docx）格式的简历文件，单个文件不超过 10MB。支持批量上传，一次最多处理 10 份简历。',
+  },
+  {
+    q: 'AI 评分的准确性如何？',
+    a: '我们使用 Anthropic Claude AI 进行简历解析和评分，准确率在 95% 以上。AI 会综合考虑候选人的教育背景、工作经历、技能匹配度等多个维度，结合您的职位描述进行精准评估。',
+  },
+  {
+    q: '免费版有什么限制？',
+    a: '免费版提供 10 个候选人的永久额度，包含 AI 解析评分和基础对比表格功能。如需更多额度、AI 优化 JD、自定义权重等高级功能，可升级到付费套餐。',
+  },
+  {
+    q: '数据安全如何保障？',
+    a: '所有数据采用 SSL 加密传输，存储在 Supabase 安全数据库中，采用行级安全策略（RLS）确保数据隔离。简历文件仅用于为您提供分析服务，不会与第三方共享。',
+  },
+  {
+    q: '可以随时取消订阅吗？',
+    a: '是的，所有付费套餐均支持随时取消。取消后您仍可使用当前计费周期内的所有付费功能，到期后自动降级为免费版。',
+  },
+  {
+    q: '如何联系技术支持？',
+    a: '您可以通过 support@hirecompare.com 联系我们的技术支持团队。专业版和企业版用户享有优先支持服务，企业版用户还可获得专属技术顾问。',
+  },
 ];
 
 export default function LandingPage() {
@@ -147,6 +181,36 @@ export default function LandingPage() {
             </Link>
           </div>
           <p className="mt-4 text-sm text-gray-400">无需信用卡 &middot; 免费 10 个候选人额度</p>
+        </div>
+      </section>
+
+      {/* Stats */}
+      <section className="py-16 px-6">
+        <div className="max-w-4xl mx-auto">
+          <StatsCounter />
+        </div>
+      </section>
+
+      {/* Product Screenshot Placeholder */}
+      <section className="py-10 px-6">
+        <div className="max-w-5xl mx-auto">
+          <div className="rounded-2xl bg-gradient-to-br from-blue-50 to-sky-50 border border-blue-100 overflow-hidden shadow-lg shadow-blue-100/50">
+            <div className="flex items-center gap-2 px-4 py-3 bg-white/60 border-b border-blue-100">
+              <div className="flex gap-1.5">
+                <span className="w-3 h-3 rounded-full bg-red-400" />
+                <span className="w-3 h-3 rounded-full bg-yellow-400" />
+                <span className="w-3 h-3 rounded-full bg-green-400" />
+              </div>
+              <span className="text-xs text-gray-400 ml-2">HireCompare - 候选人对比</span>
+            </div>
+            <div className="h-[320px] flex items-center justify-center text-gray-400 text-sm">
+              <div className="text-center">
+                <BarChart3 className="h-16 w-16 mx-auto mb-4 text-blue-300" />
+                <p className="text-gray-400">产品截图展示区域</p>
+                <p className="text-xs text-gray-300 mt-1">AI 驱动的多维度候选人对比分析</p>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -257,6 +321,26 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* FAQ */}
+      <section className="py-20 px-6 bg-white">
+        <div className="max-w-3xl mx-auto">
+          <p className="text-sm font-semibold text-blue-600 text-center mb-3 tracking-wide">常见问题</p>
+          <h2 className="text-3xl font-bold text-center mb-14 text-gray-900">FAQ</h2>
+          <Accordion type="single" collapsible className="w-full">
+            {faqs.map((faq, i) => (
+              <AccordionItem key={i} value={`faq-${i}`}>
+                <AccordionTrigger className="text-left text-base font-medium text-gray-900 hover:text-blue-600">
+                  {faq.q}
+                </AccordionTrigger>
+                <AccordionContent className="text-sm text-gray-600 leading-relaxed">
+                  {faq.a}
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        </div>
+      </section>
+
       {/* CTA */}
       <section className="py-20 px-6">
         <div className="max-w-3xl mx-auto text-center bg-gradient-to-r from-blue-600 to-sky-500 rounded-3xl p-12 shadow-xl shadow-blue-500/20">
@@ -274,13 +358,51 @@ export default function LandingPage() {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-gray-100 py-10 px-6 bg-white">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <LogoIcon className="h-6 w-6" />
-            <span className="text-sm font-semibold text-gray-700">HireCompare</span>
+      <footer className="border-t border-gray-100 py-12 px-6 bg-white">
+        <div className="max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
+            {/* Brand */}
+            <div className="md:col-span-1">
+              <div className="flex items-center gap-2 mb-3">
+                <LogoIcon className="h-6 w-6" />
+                <span className="text-sm font-semibold text-gray-700">HireCompare</span>
+              </div>
+              <p className="text-xs text-gray-400 leading-relaxed">
+                AI 驱动的简历对比分析平台，帮助招聘团队高效筛选候选人。
+              </p>
+            </div>
+
+            {/* Product */}
+            <div>
+              <p className="text-sm font-semibold text-gray-700 mb-3">产品</p>
+              <ul className="space-y-2 text-sm text-gray-500">
+                <li><Link href="/#features" className="hover:text-gray-700">功能介绍</Link></li>
+                <li><Link href="/#pricing" className="hover:text-gray-700">定价方案</Link></li>
+                <li><Link href="/register" className="hover:text-gray-700">免费注册</Link></li>
+              </ul>
+            </div>
+
+            {/* Legal */}
+            <div>
+              <p className="text-sm font-semibold text-gray-700 mb-3">法律</p>
+              <ul className="space-y-2 text-sm text-gray-500">
+                <li><Link href="/privacy" className="hover:text-gray-700">隐私政策</Link></li>
+                <li><Link href="/terms" className="hover:text-gray-700">服务条款</Link></li>
+              </ul>
+            </div>
+
+            {/* Contact */}
+            <div>
+              <p className="text-sm font-semibold text-gray-700 mb-3">联系我们</p>
+              <ul className="space-y-2 text-sm text-gray-500">
+                <li>support@hirecompare.com</li>
+              </ul>
+            </div>
           </div>
-          <p className="text-sm text-gray-400">&copy; 2026 HireCompare. All rights reserved.</p>
+
+          <div className="border-t border-gray-100 pt-6">
+            <p className="text-sm text-gray-400 text-center">&copy; 2026 HireCompare. All rights reserved.</p>
+          </div>
         </div>
       </footer>
     </div>

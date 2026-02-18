@@ -1,30 +1,64 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
-import { useParams, usePathname } from 'next/navigation';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Upload, BarChart3, Users, ArrowLeft, FileText, Trash2, Pencil, Loader2, Sparkles, Undo2, Check, ChevronDown, ChevronUp, X, Save, MessageSquare } from 'lucide-react';
-import type { Project, Candidate, DimensionConfig, DimensionWeights } from '@/types';
-import { DEFAULT_DIMENSIONS, DEFAULT_WEIGHTS } from '@/lib/constants';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Upload, BarChart3, Users, ArrowLeft, FileText, Trash2, Pencil, Loader2, Sparkles, Undo2, Check, ChevronDown, ChevronUp, X, Save, MessageSquare, RefreshCw } from 'lucide-react';
+import type { Project, Candidate, DimensionConfig, DimensionWeights, CandidateScores } from '@/types';
+import { DEFAULT_DIMENSIONS, DEFAULT_WEIGHTS, calculateWeightedScore } from '@/lib/constants';
 import { WeightSliders } from '@/components/comparison/weight-sliders';
 import { useChatContext } from '@/components/chat/chat-context';
 import { usePlanCheck } from '@/hooks/use-plan-check';
 import { toast } from 'sonner';
 
+type SortKey = 'created_at' | 'name' | 'status' | 'score';
+type FilterStatus = 'all' | 'ready' | 'error' | 'processing';
+
 export default function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const pathname = usePathname();
+  const router = useRouter();
   const [project, setProject] = useState<Project | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [loading, setLoading] = useState(true);
   const supabase = createClient();
   const { setPageContext, setOnAction, toggleChat } = useChatContext();
   const { canJdEnhance, canChat } = usePlanCheck();
+
+  // Project inline editing
+  const [editingName, setEditingName] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editingDesc, setEditingDesc] = useState(false);
+  const [editDesc, setEditDesc] = useState('');
+
+  // Delete dialogs
+  const [showDeleteProject, setShowDeleteProject] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingProject, setDeletingProject] = useState(false);
 
   // JD editing states
   const [editingJD, setEditingJD] = useState(false);
@@ -44,25 +78,73 @@ export default function ProjectDetailPage() {
   const [originalWeights, setOriginalWeights] = useState<DimensionWeights | null>(null);
   const [insightsExpanded, setInsightsExpanded] = useState(false);
 
-  useEffect(() => {
-    async function load() {
-      const [projectRes, candidatesRes] = await Promise.all([
-        supabase.from('projects').select('*').eq('id', projectId).single(),
-        supabase.from('candidates').select('*').eq('project_id', projectId).order('created_at'),
-      ]);
-      const p = projectRes.data as Project | null;
-      setProject(p);
-      setCandidates((candidatesRes.data as Candidate[]) || []);
-      if (p) {
-        setEnhancedMode(p.jd_enhanced || false);
-        setIndustryInsights(p.jd_industry_insights || '');
-        setDimensions(p.dimensions || DEFAULT_DIMENSIONS);
-        setWeights(p.dimension_weights || DEFAULT_WEIGHTS);
-      }
-      setLoading(false);
+  // Sort & filter
+  const [sortBy, setSortBy] = useState<SortKey>('created_at');
+  const [filterStatus, setFilterStatus] = useState<FilterStatus>('all');
+
+  // Retry state
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+
+  // Polling ref
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const loadData = useCallback(async () => {
+    const [projectRes, candidatesRes] = await Promise.all([
+      supabase.from('projects').select('*').eq('id', projectId).single(),
+      supabase.from('candidates').select('*').eq('project_id', projectId).order('created_at'),
+    ]);
+    const p = projectRes.data as Project | null;
+    setProject(p);
+    setCandidates((candidatesRes.data as Candidate[]) || []);
+    if (p) {
+      setEnhancedMode(p.jd_enhanced || false);
+      setIndustryInsights(p.jd_industry_insights || '');
+      setDimensions(p.dimensions || DEFAULT_DIMENSIONS);
+      setWeights(p.dimension_weights || DEFAULT_WEIGHTS);
     }
-    load();
+    setLoading(false);
   }, [projectId, supabase]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  // Polling for parsing/scoring candidates
+  useEffect(() => {
+    const hasPending = candidates.some((c) => c.status === 'parsing' || c.status === 'scoring');
+
+    if (hasPending && !pollRef.current) {
+      pollRef.current = setInterval(async () => {
+        const { data } = await supabase
+          .from('candidates')
+          .select('*')
+          .eq('project_id', projectId)
+          .order('created_at');
+        if (data) {
+          setCandidates(data as Candidate[]);
+          const stillPending = (data as Candidate[]).some(
+            (c) => c.status === 'parsing' || c.status === 'scoring'
+          );
+          if (!stillPending && pollRef.current) {
+            clearInterval(pollRef.current);
+            pollRef.current = null;
+          }
+        }
+      }, 4000);
+    }
+
+    if (!hasPending && pollRef.current) {
+      clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+
+    return () => {
+      if (pollRef.current) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+    };
+  }, [candidates, projectId, supabase]);
 
   // Push page context for AI chat
   useEffect(() => {
@@ -95,17 +177,128 @@ export default function ProjectDetailPage() {
     return () => setOnAction(undefined);
   }, [handleChatAction, setOnAction]);
 
-  async function handleDeleteCandidate(candidateId: string) {
-    const confirmed = window.confirm('确定删除该候选人吗？此操作不可撤销。');
-    if (!confirmed) return;
+  // Sorted & filtered candidates
+  const displayedCandidates = useMemo(() => {
+    let filtered = [...candidates];
 
-    const { error } = await supabase.from('candidates').delete().eq('id', candidateId);
+    // Filter
+    if (filterStatus === 'ready') {
+      filtered = filtered.filter((c) => c.status === 'ready');
+    } else if (filterStatus === 'error') {
+      filtered = filtered.filter((c) => c.status === 'error');
+    } else if (filterStatus === 'processing') {
+      filtered = filtered.filter((c) => c.status === 'parsing' || c.status === 'scoring');
+    }
+
+    // Sort
+    filtered.sort((a, b) => {
+      switch (sortBy) {
+        case 'name': {
+          const nameA = a.parsed_data ? (a.parsed_data as any).name || '' : a.file_name;
+          const nameB = b.parsed_data ? (b.parsed_data as any).name || '' : b.file_name;
+          return nameA.localeCompare(nameB, 'zh-CN');
+        }
+        case 'status': {
+          const order: Record<string, number> = { ready: 0, scoring: 1, parsing: 2, uploading: 3, error: 4 };
+          return (order[a.status] ?? 5) - (order[b.status] ?? 5);
+        }
+        case 'score': {
+          const sa = a.ai_scores ? calculateWeightedScore(a.ai_scores as CandidateScores, weights) : -1;
+          const sb = b.ai_scores ? calculateWeightedScore(b.ai_scores as CandidateScores, weights) : -1;
+          return sb - sa;
+        }
+        default: // created_at
+          return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+      }
+    });
+
+    return filtered;
+  }, [candidates, sortBy, filterStatus, weights]);
+
+  // Project name/description inline edit
+  async function handleSaveName() {
+    if (!project || !editName.trim()) return;
+    const { error } = await supabase
+      .from('projects')
+      .update({ name: editName.trim() })
+      .eq('id', project.id);
+    if (error) {
+      toast.error('保存失败');
+    } else {
+      setProject({ ...project, name: editName.trim() });
+      setEditingName(false);
+      toast.success('项目名称已更新');
+    }
+  }
+
+  async function handleSaveDesc() {
+    if (!project) return;
+    const { error } = await supabase
+      .from('projects')
+      .update({ description: editDesc.trim() || null })
+      .eq('id', project.id);
+    if (error) {
+      toast.error('保存失败');
+    } else {
+      setProject({ ...project, description: editDesc.trim() || null });
+      setEditingDesc(false);
+      toast.success('项目描述已更新');
+    }
+  }
+
+  // Delete project
+  async function handleDeleteProject() {
+    if (!project) return;
+    setDeletingProject(true);
+    const { error } = await supabase.from('projects').delete().eq('id', project.id);
     if (error) {
       toast.error('删除失败');
-      return;
+      setDeletingProject(false);
+    } else {
+      toast.success('项目已删除');
+      router.push('/projects');
     }
-    setCandidates((prev) => prev.filter((c) => c.id !== candidateId));
-    toast.success('已删除候选人');
+  }
+
+  // Delete candidate with AlertDialog
+  async function handleDeleteCandidate() {
+    if (!confirmDeleteId) return;
+    const { error } = await supabase.from('candidates').delete().eq('id', confirmDeleteId);
+    if (error) {
+      toast.error('删除失败');
+    } else {
+      setCandidates((prev) => prev.filter((c) => c.id !== confirmDeleteId));
+      toast.success('已删除候选人');
+    }
+    setConfirmDeleteId(null);
+  }
+
+  // Retry failed candidate
+  async function handleRetry(candidateId: string) {
+    setRetryingId(candidateId);
+    try {
+      const res = await fetch('/api/resumes/retry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ candidateId }),
+      });
+      if (res.ok) {
+        toast.success('重试成功');
+        // Refresh candidates
+        const { data } = await supabase
+          .from('candidates')
+          .select('*')
+          .eq('project_id', projectId)
+          .order('created_at');
+        if (data) setCandidates(data as Candidate[]);
+      } else {
+        const err = await res.json();
+        toast.error('重试失败: ' + (err.error || ''));
+      }
+    } catch {
+      toast.error('重试请求失败');
+    }
+    setRetryingId(null);
   }
 
   function startEditJD() {
@@ -116,12 +309,10 @@ export default function ProjectDetailPage() {
   function cancelEditJD() {
     setEditingJD(false);
     setEditJDText('');
-    // Reset enhance states if not saved
     if (!project?.jd_enhanced) {
       setEnhancedMode(false);
       setIndustryInsights('');
     }
-    // Restore dimensions/weights from project
     if (project) {
       setDimensions(project.dimensions || DEFAULT_DIMENSIONS);
       setWeights(project.dimension_weights || DEFAULT_WEIGHTS);
@@ -195,7 +386,6 @@ export default function ProjectDetailPage() {
     setSavingJD(true);
 
     try {
-      // Re-parse JD
       let jdParsed = project.jd_parsed;
       try {
         const res = await fetch('/api/ai/compare', {
@@ -247,8 +437,25 @@ export default function ProjectDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+      <div className="space-y-6">
+        <Skeleton className="h-5 w-32" />
+        <div className="flex items-start justify-between">
+          <div className="space-y-2">
+            <Skeleton className="h-8 w-64" />
+            <Skeleton className="h-4 w-48" />
+          </div>
+          <div className="flex gap-2">
+            <Skeleton className="h-10 w-28" />
+            <Skeleton className="h-10 w-28" />
+          </div>
+        </div>
+        <Skeleton className="h-48 w-full rounded-xl" />
+        <div className="grid grid-cols-3 gap-4">
+          <Skeleton className="h-20 rounded-xl" />
+          <Skeleton className="h-20 rounded-xl" />
+          <Skeleton className="h-20 rounded-xl" />
+        </div>
+        <Skeleton className="h-64 w-full rounded-xl" />
       </div>
     );
   }
@@ -267,18 +474,79 @@ export default function ProjectDetailPage() {
       </Link>
 
       <div className="flex items-start justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold">{project.name}</h1>
-          {project.description && (
-            <p className="text-gray-500 mt-1">{project.description}</p>
+        <div className="flex-1 min-w-0 mr-4">
+          {/* Editable project name */}
+          {editingName ? (
+            <div className="flex items-center gap-2 mb-1">
+              <Input
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="text-2xl font-bold h-10 max-w-md"
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleSaveName();
+                  if (e.key === 'Escape') setEditingName(false);
+                }}
+              />
+              <Button size="icon" variant="ghost" onClick={handleSaveName}>
+                <Check className="h-4 w-4" />
+              </Button>
+              <Button size="icon" variant="ghost" onClick={() => setEditingName(false)}>
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 group">
+              <h1 className="text-2xl font-bold">{project.name}</h1>
+              <button
+                onClick={() => { setEditName(project.name); setEditingName(true); }}
+                className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-400 hover:text-gray-600"
+              >
+                <Pencil className="h-4 w-4" />
+              </button>
+            </div>
           )}
+
+          {/* Editable description */}
+          {editingDesc ? (
+            <div className="flex items-center gap-2 mt-1">
+              <Input
+                value={editDesc}
+                onChange={(e) => setEditDesc(e.target.value)}
+                className="text-sm max-w-md"
+                placeholder="项目描述"
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleSaveDesc();
+                  if (e.key === 'Escape') setEditingDesc(false);
+                }}
+              />
+              <Button size="icon" variant="ghost" onClick={handleSaveDesc}>
+                <Check className="h-4 w-4" />
+              </Button>
+              <Button size="icon" variant="ghost" onClick={() => setEditingDesc(false)}>
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 group mt-1">
+              <p className="text-gray-500 text-sm">{project.description || '暂无描述'}</p>
+              <button
+                onClick={() => { setEditDesc(project.description || ''); setEditingDesc(true); }}
+                className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-400 hover:text-gray-600"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
           {project.jd_parsed && (
             <Badge variant="secondary" className="mt-2">
               JD: {(project.jd_parsed as any).title}
             </Badge>
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 shrink-0">
           <Link href={`/projects/${projectId}/upload`}>
             <Button>
               <Upload className="h-4 w-4 mr-2" />
@@ -293,10 +561,18 @@ export default function ProjectDetailPage() {
               </Button>
             </Link>
           )}
+          <Button
+            variant="outline"
+            className="text-red-600 hover:text-red-700 hover:bg-red-50"
+            onClick={() => setShowDeleteProject(true)}
+          >
+            <Trash2 className="h-4 w-4 mr-2" />
+            删除项目
+          </Button>
         </div>
       </div>
 
-      {/* JD Section — always visible */}
+      {/* JD Section */}
       <Card className="mb-6">
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -310,7 +586,6 @@ export default function ProjectDetailPage() {
           </div>
         </CardHeader>
         <CardContent>
-          {/* Enhanced badge */}
           {enhancedMode && (
             <div className="rounded-md bg-blue-50 border border-blue-200 p-3 mb-3">
               <div
@@ -410,7 +685,6 @@ export default function ProjectDetailPage() {
             <p className="text-sm text-gray-400 mb-3">暂未设置职位描述</p>
           )}
 
-          {/* Prominent AI CTA — shown when not editing */}
           {!editingJD && canChat && (
             <button
               type="button"
@@ -497,13 +771,43 @@ export default function ProjectDetailPage() {
       {/* Candidates List */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5" />
-            候选人列表
-          </CardTitle>
-          <CardDescription>
-            {candidates.length === 0 ? '上传简历以添加候选人' : `共 ${candidates.length} 位候选人`}
-          </CardDescription>
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Users className="h-5 w-5" />
+                候选人列表
+              </CardTitle>
+              <CardDescription>
+                {candidates.length === 0 ? '上传简历以添加候选人' : `共 ${candidates.length} 位候选人`}
+              </CardDescription>
+            </div>
+            {candidates.length > 0 && (
+              <div className="flex items-center gap-2">
+                <Select value={filterStatus} onValueChange={(v) => setFilterStatus(v as FilterStatus)}>
+                  <SelectTrigger className="w-28 h-8 text-xs">
+                    <SelectValue placeholder="筛选状态" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">全部</SelectItem>
+                    <SelectItem value="ready">就绪</SelectItem>
+                    <SelectItem value="error">错误</SelectItem>
+                    <SelectItem value="processing">解析中</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortKey)}>
+                  <SelectTrigger className="w-32 h-8 text-xs">
+                    <SelectValue placeholder="排序方式" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="created_at">上传时间</SelectItem>
+                    <SelectItem value="name">姓名</SelectItem>
+                    <SelectItem value="status">状态</SelectItem>
+                    <SelectItem value="score">评分</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           {candidates.length === 0 ? (
@@ -513,7 +817,7 @@ export default function ProjectDetailPage() {
             </div>
           ) : (
             <div className="space-y-2">
-              {candidates.map((candidate) => (
+              {displayedCandidates.map((candidate) => (
                 <div
                   key={candidate.id}
                   className="flex items-center justify-between p-3 rounded-lg border hover:bg-gray-50"
@@ -533,6 +837,11 @@ export default function ProjectDetailPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
+                    {candidate.ai_scores && (
+                      <span className="text-xs text-gray-500 font-mono">
+                        {calculateWeightedScore(candidate.ai_scores as CandidateScores, weights)}分
+                      </span>
+                    )}
                     <Badge
                       variant={
                         candidate.status === 'ready'
@@ -552,21 +861,78 @@ export default function ProjectDetailPage() {
                         ? '评分中'
                         : '上传中'}
                     </Badge>
+                    {candidate.status === 'error' && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-blue-500 hover:text-blue-700"
+                        onClick={() => handleRetry(candidate.id)}
+                        disabled={retryingId === candidate.id}
+                      >
+                        <RefreshCw className={`h-4 w-4 ${retryingId === candidate.id ? 'animate-spin' : ''}`} />
+                      </Button>
+                    )}
                     <Button
                       variant="ghost"
                       size="icon"
                       className="h-8 w-8 text-gray-400 hover:text-red-600"
-                      onClick={() => handleDeleteCandidate(candidate.id)}
+                      onClick={() => setConfirmDeleteId(candidate.id)}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>
               ))}
+              {displayedCandidates.length === 0 && (
+                <p className="text-center text-sm text-gray-400 py-4">没有匹配的候选人</p>
+              )}
             </div>
           )}
         </CardContent>
       </Card>
+
+      {/* Delete Project AlertDialog */}
+      <AlertDialog open={showDeleteProject} onOpenChange={setShowDeleteProject}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确定删除项目？</AlertDialogTitle>
+            <AlertDialogDescription>
+              此操作将永久删除项目「{project.name}」及其所有候选人数据，不可撤销。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingProject}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteProject}
+              disabled={deletingProject}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {deletingProject ? '删除中...' : '确认删除'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete Candidate AlertDialog */}
+      <AlertDialog open={!!confirmDeleteId} onOpenChange={(open) => { if (!open) setConfirmDeleteId(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确定删除该候选人？</AlertDialogTitle>
+            <AlertDialogDescription>
+              此操作不可撤销，候选人数据将被永久删除。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteCandidate}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              确认删除
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
