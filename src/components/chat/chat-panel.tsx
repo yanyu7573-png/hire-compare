@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { X, Send, Sparkles, ArrowUpRight } from 'lucide-react';
+import { X, Send, Sparkles, ArrowUpRight, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useChatContext } from './chat-context';
 import { usePlanCheck } from '@/hooks/use-plan-check';
@@ -31,21 +31,70 @@ function parseActions(content: string): { text: string; actions: { type: string;
   return { text: text.trim(), actions };
 }
 
-function ActionButton({ action, onAction }: { action: { type: string; payload: any }; onAction?: (type: string, payload: any) => void }) {
+function ActionButtons({ actions, onAction }: {
+  actions: { type: string; payload: any }[];
+  onAction?: (type: string, payload: any) => void;
+}) {
+  const [applied, setApplied] = useState<Set<string>>(new Set());
+  const allApplied = actions.length > 0 && actions.every((a) => applied.has(a.type));
+
   const labels: Record<string, string> = {
     update_jd: '应用 JD 修改',
     update_dimensions: '应用维度修改',
     update_weights: '应用权重修改',
   };
 
+  function handleApply(action: { type: string; payload: any }) {
+    onAction?.(action.type, action.payload);
+    setApplied((prev) => new Set(prev).add(action.type));
+  }
+
+  function handleApplyAll() {
+    // Apply all actions in order: dimensions first, then weights, then JD
+    const order = ['update_dimensions', 'update_weights', 'update_jd'];
+    const sorted = [...actions].sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
+    for (const action of sorted) {
+      onAction?.(action.type, action.payload);
+    }
+    setApplied(new Set(actions.map((a) => a.type)));
+  }
+
+  if (actions.length === 0) return null;
+
   return (
-    <button
-      onClick={() => onAction?.(action.type, action.payload)}
-      className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-gradient-to-r from-blue-500 to-blue-600 rounded-lg hover:from-blue-600 hover:to-blue-700 transition-all shadow-sm"
-    >
-      <Sparkles className="h-3 w-3" />
-      {labels[action.type] || '应用建议'}
-    </button>
+    <div className="flex flex-wrap gap-1.5 mt-2">
+      {actions.length > 1 && !allApplied && (
+        <button
+          onClick={handleApplyAll}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-gradient-to-r from-green-500 to-green-600 rounded-lg hover:from-green-600 hover:to-green-700 transition-all shadow-sm"
+        >
+          <Sparkles className="h-3 w-3" />
+          一键应用全部
+        </button>
+      )}
+      {actions.map((action) => {
+        const done = applied.has(action.type);
+        return (
+          <button
+            key={action.type}
+            onClick={() => !done && handleApply(action)}
+            disabled={done}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-all shadow-sm ${
+              done
+                ? 'bg-gray-100 text-gray-400 cursor-default'
+                : 'text-white bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700'
+            }`}
+          >
+            {done ? (
+              <Check className="h-3 w-3" />
+            ) : (
+              <Sparkles className="h-3 w-3" />
+            )}
+            {done ? '已应用' : (labels[action.type] || '应用建议')}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -73,9 +122,7 @@ function ChatMessage({ message, onAction }: {
         <div className="prose prose-sm prose-gray max-w-none [&_p]:my-1 [&_ul]:my-1 [&_ol]:my-1 [&_li]:my-0.5 [&_pre]:my-1 [&_code]:text-xs [&_pre]:bg-gray-200 [&_pre]:rounded-lg [&_pre]:p-2">
           <ReactMarkdown>{text}</ReactMarkdown>
         </div>
-        {actions.map((action, i) => (
-          <ActionButton key={i} action={action} onAction={onAction} />
-        ))}
+        <ActionButtons actions={actions} onAction={onAction} />
       </div>
     </div>
   );

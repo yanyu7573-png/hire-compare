@@ -57,8 +57,27 @@ export default function NewProjectPage() {
         toast.success('AI 建议的 JD 已填入');
       }
       if (type === 'update_dimensions' && payload.dimensions) {
-        setDimensions(payload.dimensions);
-        toast.success('AI 建议的维度已应用');
+        const newDims: DimensionConfig[] = payload.dimensions;
+        setDimensions(newDims);
+        // Auto-sync weights for new dimension keys
+        setWeights((prev) => {
+          const newKeys = newDims.map((d) => d.key);
+          const kept: Record<string, number> = {};
+          let keptTotal = 0;
+          for (const k of newKeys) {
+            if (prev[k] !== undefined) {
+              kept[k] = prev[k];
+              keptTotal += prev[k];
+            }
+          }
+          const missingKeys = newKeys.filter((k) => prev[k] === undefined);
+          const remaining = Math.max(0, 100 - keptTotal);
+          const perNew = missingKeys.length > 0 ? Math.round(remaining / missingKeys.length) : 0;
+          const result: DimensionWeights = { ...kept };
+          missingKeys.forEach((k) => { result[k] = perNew; });
+          return result;
+        });
+        toast.success('AI 建议的维度已应用（权重已自动同步）');
       }
       if (type === 'update_weights' && payload.weights) {
         setWeights(payload.weights);

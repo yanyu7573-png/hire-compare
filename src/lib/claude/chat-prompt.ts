@@ -75,7 +75,9 @@ export function buildChatSystemPrompt(context: PageContext): string {
 {"weights": {"education": 20, "experience": 30, "skills": 25, "projects": 15, "culture_fit": 10}}
 [/ACTION]
 
-注意：操作块必须包含有效的 JSON，且 [ACTION:xxx] 和 [/ACTION] 标签必须各占一行。
+重要规则：
+- 操作块必须包含有效的 JSON，且 [ACTION:xxx] 和 [/ACTION] 标签必须各占一行。
+- 当推荐或修改维度时，务必同时提供维度列表和对应权重（即同时输出 update_dimensions 和 update_weights 两个操作块），确保维度 key 和权重 key 完全对应，权重之和为 100。
 
 ## 当前页面路径
 ${context.path}

@@ -92,8 +92,27 @@ export default function ComparePage() {
         toast.success('AI 建议的权重已应用');
       }
       if (type === 'update_dimensions' && payload.dimensions) {
-        setDimensions(payload.dimensions);
-        toast.success('AI 建议的维度已应用');
+        const newDims: DimensionConfig[] = payload.dimensions;
+        setDimensions(newDims);
+        // Auto-sync weights: keep existing weights for matching keys, assign even split for new keys
+        setWeights((prev) => {
+          const newKeys = newDims.map((d) => d.key);
+          const kept: Record<string, number> = {};
+          let keptTotal = 0;
+          for (const k of newKeys) {
+            if (prev[k] !== undefined) {
+              kept[k] = prev[k];
+              keptTotal += prev[k];
+            }
+          }
+          const missingKeys = newKeys.filter((k) => prev[k] === undefined);
+          const remaining = Math.max(0, 100 - keptTotal);
+          const perNew = missingKeys.length > 0 ? Math.round(remaining / missingKeys.length) : 0;
+          const result: DimensionWeights = { ...kept };
+          missingKeys.forEach((k) => { result[k] = perNew; });
+          return result;
+        });
+        toast.success('AI 建议的维度已应用（权重已自动同步）');
       }
     };
     setOnAction(handler);
