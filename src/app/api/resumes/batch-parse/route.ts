@@ -3,9 +3,14 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getClaudeClient } from '@/lib/claude/client';
 import { buildScorePrompt } from '@/lib/claude/prompts';
 import { DEFAULT_DIMENSIONS } from '@/lib/constants';
+import { requireAuth } from '@/lib/api-auth';
+import { extractJSON } from '@/lib/utils';
 
 export async function POST(request: NextRequest) {
   try {
+    const { error: authError } = await requireAuth();
+    if (authError) return authError;
+
     const { candidateIds, projectId } = await request.json();
 
     if (!candidateIds?.length || !projectId) {
@@ -55,9 +60,9 @@ export async function POST(request: NextRequest) {
         });
 
         const text = message.content[0].type === 'text' ? message.content[0].text : '';
-        const jsonMatch = text.match(/\{[\s\S]*\}/);
-        if (jsonMatch) {
-          const scoreData = JSON.parse(jsonMatch[0]);
+        const jsonStr = extractJSON(text);
+        if (jsonStr) {
+          const scoreData = JSON.parse(jsonStr);
           await supabase.from('candidates').update({
             ai_scores: scoreData.scores,
             ai_score_reasons: scoreData.reasons,

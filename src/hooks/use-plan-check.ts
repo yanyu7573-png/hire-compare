@@ -109,29 +109,36 @@ export function usePlanCheck() {
   const consumeQuota = useCallback(async () => {
     if (!profile) return;
 
-    // Check if we need to deduct from weekly quota or bonus
-    const weeklyRemaining = tier === 'free'
-      ? Math.max(0, limits.total_quota - totalUsed)
-      : Math.max(0, limits.weekly_quota - effectiveQuotaUsed);
+    if (tier === 'free') {
+      // Free plan counts candidates directly, no quota_used field
+      return;
+    }
+
+    // Re-fetch fresh profile to avoid stale closure race condition
+    const { data: fresh } = await supabase
+      .from('profiles')
+      .select('quota_used, bonus_quota, quota_reset_at')
+      .eq('id', profile.id)
+      .single();
+
+    if (!fresh) return;
+
+    const freshResetDue = needsReset(fresh.quota_reset_at);
+    const freshUsed = freshResetDue ? 0 : (fresh.quota_used ?? 0);
+    const weeklyRemaining = Math.max(0, limits.weekly_quota - freshUsed);
 
     if (weeklyRemaining > 0) {
-      if (tier === 'free') {
-        // Free plan doesn't use quota_used field, just count candidates
-        return;
-      }
-      // Deduct from weekly quota
       await supabase
         .from('profiles')
-        .update({ quota_used: effectiveQuotaUsed + 1 })
+        .update({ quota_used: freshUsed + 1 })
         .eq('id', profile.id);
-    } else if (bonusQuota > 0) {
-      // Deduct from bonus quota
+    } else if ((fresh.bonus_quota ?? 0) > 0) {
       await supabase
         .from('profiles')
-        .update({ bonus_quota: bonusQuota - 1 })
+        .update({ bonus_quota: (fresh.bonus_quota ?? 0) - 1 })
         .eq('id', profile.id);
     }
-  }, [profile, tier, limits, totalUsed, effectiveQuotaUsed, bonusQuota, supabase]);
+  }, [profile, tier, limits, supabase]);
 
   return {
     tier,

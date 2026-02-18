@@ -1,5 +1,6 @@
 import type { Candidate, DimensionConfig, DimensionWeights } from '@/types';
 import { calculateWeightedScore, DEFAULT_DIMENSIONS } from '@/lib/constants';
+import { escapeHtml } from '@/lib/utils';
 
 interface ScoredCandidate {
   candidate: Candidate;
@@ -19,7 +20,7 @@ function scoreCandidates(candidates: Candidate[], weights: DimensionWeights): Sc
 }
 
 function getName(c: Candidate): string {
-  return (c.parsed_data as any)?.name || c.file_name;
+  return escapeHtml((c.parsed_data as any)?.name || c.file_name);
 }
 
 function scoreClass(v: number): string {
@@ -107,7 +108,7 @@ function toolbar(subtitle: string): string {
   <div class="toolbar">
     <div class="toolbar-left">
       <div class="toolbar-logo">H</div>
-      <span class="toolbar-title">${subtitle}</span>
+      <span class="toolbar-title">${escapeHtml(subtitle)}</span>
     </div>
     <div class="toolbar-right">
       <button class="btn btn-secondary" onclick="window.close()">
@@ -138,12 +139,12 @@ export function templateComparison(
   dimensions: DimensionConfig[] = DEFAULT_DIMENSIONS
 ): string {
   const scored = scoreCandidates(candidates, weights);
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>对比总览 - ${projectName}</title>
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>对比总览 - ${escapeHtml(projectName)}</title>
 <style>${baseStyles()}</style></head><body>
 ${toolbar('对比总览')}
 <div class="report">
   <div class="report-header">
-    <div class="report-title">${projectName}</div>
+    <div class="report-title">${escapeHtml(projectName)}</div>
     <div class="report-subtitle">候选人对比总览报告</div>
     ${metaLine(scored.length)}
   </div>
@@ -155,7 +156,7 @@ ${toolbar('对比总览')}
       const v = s.scores[dim.key];
       return `<td class="${scoreClass(v)}">${v ?? '-'}</td>`;
     }).join('')}</tr>`).join('\n')}
-    <tr><td class="dim-label">亮点</td>${scored.map(s => `<td style="font-size:11px;color:#6b7280">${(s.candidate.highlights || []).join('、') || '-'}</td>`).join('')}</tr>
+    <tr><td class="dim-label">亮点</td>${scored.map(s => `<td style="font-size:11px;color:#6b7280">${(s.candidate.highlights || []).map((h: string) => escapeHtml(h)).join('、') || '-'}</td>`).join('')}</tr>
     </tbody>
   </table>
 </div>
@@ -174,7 +175,7 @@ export function templateCandidateDetail(
   const weighted = scores ? calculateWeightedScore(scores as any, weights) : 0;
   const name = getName(candidate);
 
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${name} - 候选人报告</title>
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(name)} - 候选人报告</title>
 <style>${baseStyles()}
   .profile-header { display: flex; gap: 20px; align-items: flex-start; }
   .avatar { width: 56px; height: 56px; border-radius: 14px; background: linear-gradient(135deg, #2563eb, #06b6d4); display: flex; align-items: center; justify-content: center; color: white; font-size: 22px; font-weight: 700; flex-shrink: 0; }
@@ -197,9 +198,9 @@ ${toolbar('候选人详情')}
     <div class="profile-header">
       <div class="avatar">${name.slice(0, 1)}</div>
       <div class="profile-info">
-        <h2>${name}</h2>
-        <p>${parsed?.email || ''} ${parsed?.phone ? '| ' + parsed.phone : ''}</p>
-        <p>${parsed?.location || ''}</p>
+        <h2>${escapeHtml(name)}</h2>
+        <p>${escapeHtml(parsed?.email)} ${parsed?.phone ? '| ' + escapeHtml(parsed.phone) : ''}</p>
+        <p>${escapeHtml(parsed?.location)}</p>
       </div>
     </div>
     <div style="text-align:center;">
@@ -208,9 +209,9 @@ ${toolbar('候选人详情')}
     </div>
   </div>
 
-  ${parsed?.summary ? `<div class="card"><div class="card-title">AI 摘要</div><p style="font-size:13px;color:#4b5563;line-height:1.7">${parsed.summary}</p></div>` : ''}
+  ${parsed?.summary ? `<div class="card"><div class="card-title">AI 摘要</div><p style="font-size:13px;color:#4b5563;line-height:1.7">${escapeHtml(parsed.summary)}</p></div>` : ''}
 
-  ${candidate.highlights?.length ? `<div style="margin-bottom:16px">${(candidate.highlights as string[]).map((h, i) => `<span class="tag ${['tag-blue','tag-green','tag-amber'][i % 3]}">${h}</span>`).join('')}</div>` : ''}
+  ${candidate.highlights?.length ? `<div style="margin-bottom:16px">${(candidate.highlights as string[]).map((h, i) => `<span class="tag ${['tag-blue','tag-green','tag-amber'][i % 3]}">${escapeHtml(h)}</span>`).join('')}</div>` : ''}
 
   ${scores ? `<div class="section-title">各维度评分</div>
   <table><thead><tr><th>维度</th><th>分数</th><th style="width:40%">评分条</th></tr></thead>
@@ -222,23 +223,23 @@ ${toolbar('候选人详情')}
 
   ${parsed?.experience?.length ? `<div class="section-title">工作经历</div>${parsed.experience.map((e: any) => `
   <div class="exp-item">
-    <div class="exp-title">${e.title || ''}</div>
-    <div class="exp-company">${e.company || ''} | ${e.start_date || ''} - ${e.end_date || ''}</div>
-    ${e.description ? `<div class="exp-desc">${e.description}</div>` : ''}
+    <div class="exp-title">${escapeHtml(e.title)}</div>
+    <div class="exp-company">${escapeHtml(e.company)} | ${escapeHtml(e.start_date)} - ${escapeHtml(e.end_date)}</div>
+    ${e.description ? `<div class="exp-desc">${escapeHtml(e.description)}</div>` : ''}
   </div>`).join('')}` : ''}
 
   ${parsed?.education?.length ? `<div class="section-title">教育背景</div>${parsed.education.map((e: any) => `
   <div class="exp-item">
-    <div class="exp-title">${e.degree || ''} · ${e.major || ''}</div>
-    <div class="exp-company">${e.school || ''} | ${e.start_date || ''} - ${e.end_date || ''}</div>
+    <div class="exp-title">${escapeHtml(e.degree)} · ${escapeHtml(e.major)}</div>
+    <div class="exp-company">${escapeHtml(e.school)} | ${escapeHtml(e.start_date)} - ${escapeHtml(e.end_date)}</div>
   </div>`).join('')}` : ''}
 
-  ${parsed?.skills?.length ? `<div class="section-title">专业技能</div><div>${parsed.skills.map((s: string) => `<span class="tag tag-blue">${s}</span>`).join('')}</div>` : ''}
+  ${parsed?.skills?.length ? `<div class="section-title">专业技能</div><div>${parsed.skills.map((s: string) => `<span class="tag tag-blue">${escapeHtml(s)}</span>`).join('')}</div>` : ''}
 
-  ${parsed?.certifications?.length ? `<div class="section-title">证书资质</div><div>${parsed.certifications.map((c: string) => `<span class="tag tag-green">${c}</span>`).join('')}</div>` : ''}
+  ${parsed?.certifications?.length ? `<div class="section-title">证书资质</div><div>${parsed.certifications.map((c: string) => `<span class="tag tag-green">${escapeHtml(c)}</span>`).join('')}</div>` : ''}
 
   <div style="margin-top:32px;padding-top:16px;border-top:1px solid #f3f4f6;font-size:11px;color:#d1d5db;text-align:center;">
-    HireCompare · ${projectName} · ${new Date().toLocaleDateString('zh-CN')}
+    HireCompare · ${escapeHtml(projectName)} · ${new Date().toLocaleDateString('zh-CN')}
   </div>
 </div>
 </body></html>`;
@@ -253,7 +254,7 @@ export function templateRanking(
 ): string {
   const scored = scoreCandidates(candidates, weights);
 
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>排名榜单 - ${projectName}</title>
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>排名榜单 - ${escapeHtml(projectName)}</title>
 <style>${baseStyles()}
   .rank-row { display: flex; align-items: center; gap: 16px; padding: 16px; border-radius: 12px; margin-bottom: 8px; transition: background 0.2s; }
   .rank-row:hover { background: #f8fafc; }
@@ -267,7 +268,7 @@ export function templateRanking(
 ${toolbar('排名榜单')}
 <div class="report">
   <div class="report-header">
-    <div class="report-title">${projectName}</div>
+    <div class="report-title">${escapeHtml(projectName)}</div>
     <div class="report-subtitle">候选人排名榜单（按加权总分排序）</div>
     ${metaLine(scored.length)}
   </div>
@@ -280,8 +281,8 @@ ${toolbar('排名榜单')}
       <div class="rank-badge ${rankCls}">${i + 1}</div>
       <div class="rank-info">
         <div class="rank-name">${getName(s.candidate)}</div>
-        <div class="rank-summary">${parsed?.summary?.slice(0, 80) || ''}</div>
-        ${s.candidate.highlights?.length ? `<div class="rank-tags">${(s.candidate.highlights as string[]).slice(0, 3).map((h, j) => `<span class="tag ${['tag-blue','tag-green','tag-amber'][j % 3]}">${h}</span>`).join('')}</div>` : ''}
+        <div class="rank-summary">${escapeHtml(parsed?.summary?.slice(0, 80))}</div>
+        ${s.candidate.highlights?.length ? `<div class="rank-tags">${(s.candidate.highlights as string[]).slice(0, 3).map((h, j) => `<span class="tag ${['tag-blue','tag-green','tag-amber'][j % 3]}">${escapeHtml(h)}</span>`).join('')}</div>` : ''}
       </div>
       <div class="rank-score" style="color:${scoreColor}">${Math.round(s.weighted)}</div>
     </div>
@@ -300,7 +301,7 @@ export function templateInterview(
 ): string {
   const scored = scoreCandidates(candidates, weights);
 
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>面试评估表 - ${projectName}</title>
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>面试评估表 - ${escapeHtml(projectName)}</title>
 <style>${baseStyles()}
   .eval-form { page-break-after: always; }
   .eval-form:last-child { page-break-after: auto; }
@@ -326,7 +327,7 @@ ${toolbar('面试评估表')}
   <div class="eval-form">
     <div class="report-header" style="display:flex;justify-content:space-between;align-items:center">
       <div>
-        <div class="report-title" style="font-size:18px">${projectName}</div>
+        <div class="report-title" style="font-size:18px">${escapeHtml(projectName)}</div>
         <div class="report-subtitle">面试评估表（第 ${idx + 1} / ${scored.length} 位）</div>
       </div>
       <div style="font-size:11px;color:#9ca3af">${new Date().toLocaleDateString('zh-CN')}</div>
@@ -337,7 +338,7 @@ ${toolbar('面试评估表')}
       <div class="field"><div class="field-label">AI 综合评分</div><div class="field-value" style="color:#2563eb;font-weight:700">${Math.round(s.weighted)} 分</div></div>
     </div>
     <div class="field-row">
-      <div class="field"><div class="field-label">联系方式</div><div class="field-value">${parsed?.phone || ''} ${parsed?.email ? '| ' + parsed.email : ''}</div></div>
+      <div class="field"><div class="field-label">联系方式</div><div class="field-value">${escapeHtml(parsed?.phone)} ${parsed?.email ? '| ' + escapeHtml(parsed.email) : ''}</div></div>
       <div class="field"><div class="field-label">面试官</div><div class="field-blank"></div></div>
     </div>
     <div class="field-row">
@@ -365,7 +366,7 @@ ${toolbar('面试评估表')}
       </tbody>
     </table>
 
-    ${s.candidate.highlights?.length ? `<div style="margin:12px 0"><span style="font-size:12px;font-weight:600;color:#374151">AI 亮点：</span>${(s.candidate.highlights as string[]).map((h, j) => `<span class="tag ${['tag-blue','tag-green','tag-amber'][j % 3]}">${h}</span>`).join('')}</div>` : ''}
+    ${s.candidate.highlights?.length ? `<div style="margin:12px 0"><span style="font-size:12px;font-weight:600;color:#374151">AI 亮点：</span>${(s.candidate.highlights as string[]).map((h, j) => `<span class="tag ${['tag-blue','tag-green','tag-amber'][j % 3]}">${escapeHtml(h)}</span>`).join('')}</div>` : ''}
 
     <div class="section-title">面试笔记</div>
     <div class="notes-area"></div>

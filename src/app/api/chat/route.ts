@@ -29,17 +29,10 @@ export async function POST(request: NextRequest) {
       : false;
     const tier = isExpired ? 'free' as PlanTier : rawTier;
 
-    if (!CHAT_MODEL[tier]) {
-      return new Response(JSON.stringify({ error: 'AI 对话功能需要升级到专业版或以上套餐' }), {
-        status: 403,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
-
     const model = CHAT_MODEL[tier];
     if (!model) {
-      return new Response(JSON.stringify({ error: '无可用模型' }), {
-        status: 500,
+      return new Response(JSON.stringify({ error: 'AI 对话功能需要升级到专业版或以上套餐' }), {
+        status: 403,
         headers: { 'Content-Type': 'application/json' },
       });
     }

@@ -2,9 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getClaudeClient } from '@/lib/claude/client';
 import { RESEARCH_PROMPT } from '@/lib/claude/prompts';
+import { requireAuth, requirePlanFeature } from '@/lib/api-auth';
+import { extractJSON } from '@/lib/utils';
 
 export async function POST(request: NextRequest) {
   try {
+    const { tier, error: authError } = await requireAuth();
+    if (authError) return authError;
+    const planError = requirePlanFeature(tier, 'web_research');
+    if (planError) return planError;
     const { candidateId } = await request.json();
 
     if (!candidateId) {
@@ -43,13 +49,13 @@ export async function POST(request: NextRequest) {
     });
 
     const responseText = message.content[0].type === 'text' ? message.content[0].text : '';
-    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
+    const jsonStr = extractJSON(responseText);
+    if (!jsonStr) {
       throw new Error('调研结果解析失败');
     }
 
     const research = {
-      ...JSON.parse(jsonMatch[0]),
+      ...JSON.parse(jsonStr),
       researched_at: new Date().toISOString(),
     };
 

@@ -40,7 +40,7 @@ export default function CandidateDetailPage() {
   useEffect(() => {
     async function load() {
       const [{ data: candidateData }, { data: projectData }] = await Promise.all([
-        supabase.from('candidates').select('*').eq('id', candidateId).single(),
+        supabase.from('candidates').select('*').eq('id', candidateId).eq('project_id', projectId).single(),
         supabase.from('projects').select('dimensions').eq('id', projectId).single(),
       ]);
       setCandidate(candidateData as Candidate | null);

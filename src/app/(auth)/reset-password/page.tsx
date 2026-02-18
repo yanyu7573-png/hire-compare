@@ -9,13 +9,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { LogoIcon } from '@/components/logo';
 import { toast } from 'sonner';
-import { CheckCircle } from 'lucide-react';
+import { CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 
 export default function ResetPasswordPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [tokenValid, setTokenValid] = useState<boolean | null>(null);
   const router = useRouter();
   const supabase = createClient();
 
@@ -24,10 +25,23 @@ export default function ResetPasswordPage() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event) => {
         if (event === 'PASSWORD_RECOVERY') {
-          // User has been authenticated via recovery token
+          setTokenValid(true);
         }
       }
     );
+
+    // Check if user already has a session (token already exchanged)
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) {
+        setTokenValid(true);
+      } else {
+        // Give a short window for the auth state change to fire
+        setTimeout(() => {
+          setTokenValid((prev) => (prev === null ? false : prev));
+        }, 2000);
+      }
+    });
+
     return () => subscription.unsubscribe();
   }, [supabase]);
 
@@ -73,7 +87,23 @@ export default function ResetPasswordPage() {
             {success ? '密码已重置成功' : '请输入您的新密码'}
           </p>
         </div>
-        {!success ? (
+        {tokenValid === null ? (
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 text-center space-y-4">
+            <Loader2 className="h-6 w-6 animate-spin text-blue-500 mx-auto" />
+            <p className="text-sm text-gray-500">正在验证重置链接...</p>
+          </div>
+        ) : tokenValid === false ? (
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 text-center space-y-4">
+            <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-red-50 mx-auto">
+              <AlertCircle className="h-7 w-7 text-red-500" />
+            </div>
+            <p className="text-sm text-gray-700 font-medium">重置链接无效或已过期</p>
+            <p className="text-xs text-gray-400">请重新发送重置密码邮件</p>
+            <Link href="/forgot-password">
+              <Button variant="outline" className="mt-2 rounded-xl">重新发送</Button>
+            </Link>
+          </div>
+        ) : !success ? (
           <form onSubmit={handleReset} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-5">
             <div className="space-y-1.5">
               <Label htmlFor="password" className="text-sm text-gray-600">新密码</Label>

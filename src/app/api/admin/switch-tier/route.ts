@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { PlanTier } from '@/types';
 
-const ADMIN_EMAILS = ['632402161@qq.com', 'yanyu7573@gmail.com'];
+const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim()).filter(Boolean);
 const VALID_TIERS: PlanTier[] = ['free', 'basic', 'pro', 'enterprise'];
 
 export async function POST(request: NextRequest) {

@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getClaudeClient } from '@/lib/claude/client';
 import { ENHANCE_JD_PROMPT } from '@/lib/claude/prompts';
+import { requireAuth, requirePlanFeature } from '@/lib/api-auth';
+import { extractJSON } from '@/lib/utils';
 
 export async function POST(request: NextRequest) {
   try {
+    const { tier, error: authError } = await requireAuth();
+    if (authError) return authError;
+    const planError = requirePlanFeature(tier, 'jd_enhance');
+    if (planError) return planError;
     const { jd_text } = await request.json();
 
     if (!jd_text || !jd_text.trim()) {
@@ -35,12 +41,12 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
+    const jsonStr = extractJSON(responseText);
+    if (!jsonStr) {
       throw new Error('AI 优化结果解析失败');
     }
 
-    const result = JSON.parse(jsonMatch[0]);
+    const result = JSON.parse(jsonStr);
 
     // Validate weights sum to 100
     const weights = result.suggested_weights;

@@ -1,17 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { generateComparisonPDF } from '@/lib/export/pdf';
-import { DEFAULT_DIMENSIONS } from '@/lib/constants';
-import type { Candidate, DimensionWeights } from '@/types';
+import { DEFAULT_DIMENSIONS, PLAN_LIMITS } from '@/lib/constants';
+import type { Candidate, DimensionWeights, PlanTier } from '@/types';
+import { requireAuth } from '@/lib/api-auth';
 
 export async function POST(request: NextRequest) {
   try {
+    const { tier, error: authError } = await requireAuth();
+    if (authError) return authError;
+
+    if (!PLAN_LIMITS[tier].export) {
+      return NextResponse.json({ error: '导出功能需要升级到专业版或以上套餐' }, { status: 403 });
+    }
+
     const { projectId, weights } = await request.json();
 
-    const supabase = createAdminClient();
+    const admin = createAdminClient();
     const [{ data: project }, { data: candidates }] = await Promise.all([
-      supabase.from('projects').select('name, dimensions').eq('id', projectId).single(),
-      supabase.from('candidates').select('*').eq('project_id', projectId).eq('status', 'ready'),
+      admin.from('projects').select('name, dimensions').eq('id', projectId).single(),
+      admin.from('candidates').select('*').eq('project_id', projectId).eq('status', 'ready'),
     ]);
 
     if (!project || !candidates) {

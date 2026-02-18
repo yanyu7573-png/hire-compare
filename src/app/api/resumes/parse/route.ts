@@ -3,11 +3,19 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { extractTextFromFile } from '@/lib/parsers';
 import { getClaudeClient } from '@/lib/claude/client';
 import { PARSE_RESUME_PROMPT } from '@/lib/claude/prompts';
+import { requireAuth } from '@/lib/api-auth';
+import { extractJSON } from '@/lib/utils';
 
 export const maxDuration = 60; // Vercel timeout: 60s (Hobby plan max)
 
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+const ALLOWED_TYPES = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/msword'];
+
 export async function POST(request: NextRequest) {
   try {
+    const { user, error: authError } = await requireAuth();
+    if (authError) return authError;
+
     const formData = await request.formData();
     const file = formData.get('file') as File;
     const candidateId = formData.get('candidateId') as string;
@@ -15,6 +23,16 @@ export async function POST(request: NextRequest) {
 
     if (!file || !candidateId) {
       return NextResponse.json({ error: '缺少必要参数' }, { status: 400 });
+    }
+
+    // Server-side file validation
+    if (file.size > MAX_FILE_SIZE) {
+      return NextResponse.json({ error: '文件大小不能超过 10MB' }, { status: 400 });
+    }
+
+    const fileExt = file.name.split('.').pop()?.toLowerCase();
+    if (!ALLOWED_TYPES.includes(file.type) && !['pdf', 'docx', 'doc'].includes(fileExt || '')) {
+      return NextResponse.json({ error: '仅支持 PDF 和 Word 格式' }, { status: 400 });
     }
 
     const supabase = createAdminClient();
@@ -50,12 +68,12 @@ export async function POST(request: NextRequest) {
     });
 
     const responseText = message.content[0].type === 'text' ? message.content[0].text : '';
-    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
+    const jsonStr = extractJSON(responseText);
+    if (!jsonStr) {
       throw new Error('AI解析返回格式异常');
     }
 
-    const parsedData = JSON.parse(jsonMatch[0]);
+    const parsedData = JSON.parse(jsonStr);
 
     // Get project JD and dimensions for scoring
     const { data: project } = await supabase
@@ -92,9 +110,9 @@ export async function POST(request: NextRequest) {
       });
 
       const scoreText = scoreMessage.content[0].type === 'text' ? scoreMessage.content[0].text : '';
-      const scoreJson = scoreText.match(/\{[\s\S]*\}/);
-      if (scoreJson) {
-        const scoreData = JSON.parse(scoreJson[0]);
+      const scoreJsonStr = extractJSON(scoreText);
+      if (scoreJsonStr) {
+        const scoreData = JSON.parse(scoreJsonStr);
         aiScores = scoreData.scores;
         aiScoreReasons = scoreData.reasons;
         aiSummary = scoreData.summary;
