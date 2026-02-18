@@ -29,7 +29,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Upload, BarChart3, Users, ArrowLeft, FileText, Trash2, Pencil, Loader2, Sparkles, Undo2, Check, ChevronDown, ChevronUp, X, Save, MessageSquare, RefreshCw } from 'lucide-react';
 import type { Project, Candidate, DimensionConfig, DimensionWeights, CandidateScores } from '@/types';
-import { DEFAULT_DIMENSIONS, DEFAULT_WEIGHTS, calculateWeightedScore } from '@/lib/constants';
+import { DEFAULT_DIMENSIONS, DEFAULT_WEIGHTS, calculateWeightedScore, isScoreStale } from '@/lib/constants';
 import { WeightSliders } from '@/components/comparison/weight-sliders';
 import { useChatContext } from '@/components/chat/chat-context';
 import { usePlanCheck } from '@/hooks/use-plan-check';
@@ -84,6 +84,11 @@ export default function ProjectDetailPage() {
 
   // Retry state
   const [retryingId, setRetryingId] = useState<string | null>(null);
+
+  // Rescore state
+  const [needsRescore, setNeedsRescore] = useState(false);
+  const [showRescoreDialog, setShowRescoreDialog] = useState(false);
+  const [rescoring, setRescoring] = useState(false);
 
   // Polling ref
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -320,6 +325,46 @@ export default function ProjectDetailPage() {
     setRetryingId(null);
   }
 
+  // Rescore all scored candidates with updated JD/dimensions
+  async function handleRescoreAll() {
+    if (!project) return;
+    setRescoring(true);
+    setShowRescoreDialog(false);
+    setNeedsRescore(false);
+
+    const scoredCandidates = candidates.filter((c) => c.status === 'ready' && c.ai_scores);
+
+    // Optimistically mark all as scoring in UI
+    setCandidates((prev) =>
+      prev.map((c) =>
+        scoredCandidates.some((sc) => sc.id === c.id) ? { ...c, status: 'scoring' as const } : c
+      )
+    );
+
+    try {
+      for (const candidate of scoredCandidates) {
+        await fetch('/api/ai/score', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ candidateId: candidate.id, projectId: project.id }),
+        });
+      }
+      // Refresh from DB after all done
+      const { data } = await supabase
+        .from('candidates')
+        .select('*')
+        .eq('project_id', projectId)
+        .order('created_at');
+      if (data) setCandidates(data as Candidate[]);
+      toast.success(`已重新评分 ${scoredCandidates.length} 位候选人`);
+    } catch {
+      toast.error('重新评分失败，请手动重试');
+      await loadData();
+    } finally {
+      setRescoring(false);
+    }
+  }
+
   function startEditJD() {
     setEditJDText(project?.job_description || '');
     setEditingJD(true);
@@ -447,6 +492,20 @@ export default function ProjectDetailPage() {
       });
       setEditingJD(false);
       toast.success('职位描述已更新');
+
+      // 检测是否存在已评分候选人需要重新评分
+      const scoredCandidates = candidates.filter((c) => c.status === 'ready' && c.ai_scores);
+      if (scoredCandidates.length > 0) {
+        const oldKeys = (project.dimensions || DEFAULT_DIMENSIONS).map((d) => d.key).sort().join(',');
+        const newKeys = dimensions.map((d) => d.key).sort().join(',');
+        if (oldKeys !== newKeys) {
+          // 维度 key 变更 → 强提示，当前评分会显示异常
+          setShowRescoreDialog(true);
+        } else {
+          // 仅 JD 文本变更 → 软提示，评分可能不准确
+          setNeedsRescore(true);
+        }
+      }
     } catch (error: any) {
       toast.error('保存失败', { description: error.message });
     } finally {
@@ -795,6 +854,39 @@ export default function ProjectDetailPage() {
         </Card>
       </div>
 
+      {/* Rescore banner - shown when JD text changed but dimensions are the same */}
+      {needsRescore && !editingJD && (
+        <div className="mb-4 flex items-center justify-between p-3 rounded-lg border border-orange-200 bg-orange-50 text-sm">
+          <div className="flex items-center gap-2 text-orange-700">
+            <RefreshCw className="h-4 w-4 shrink-0" />
+            职位描述已更新，建议对现有候选人重新评分以获取最新结果
+          </div>
+          <div className="flex items-center gap-2 ml-4 shrink-0">
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 text-xs text-orange-600 hover:text-orange-700"
+              onClick={() => setNeedsRescore(false)}
+            >
+              忽略
+            </Button>
+            <Button
+              size="sm"
+              className="h-7 text-xs"
+              onClick={handleRescoreAll}
+              disabled={rescoring}
+            >
+              {rescoring ? (
+                <Loader2 className="h-3 w-3 animate-spin mr-1" />
+              ) : (
+                <RefreshCw className="h-3 w-3 mr-1" />
+              )}
+              重新评分全部
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Candidates List */}
       <Card>
         <CardHeader>
@@ -844,7 +936,11 @@ export default function ProjectDetailPage() {
             </div>
           ) : (
             <div className="space-y-2">
-              {displayedCandidates.map((candidate) => (
+              {displayedCandidates.map((candidate) => {
+                const stale =
+                  candidate.ai_scores !== null &&
+                  isScoreStale(candidate.ai_scores as CandidateScores, dimensions);
+                return (
                 <div
                   key={candidate.id}
                   className="flex items-center justify-between p-3 rounded-lg border hover:bg-gray-50"
@@ -865,9 +961,15 @@ export default function ProjectDetailPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     {candidate.ai_scores && (
-                      <span className="text-xs text-gray-500 font-mono">
-                        {calculateWeightedScore(candidate.ai_scores as CandidateScores, weights)}分
-                      </span>
+                      stale ? (
+                        <span className="text-xs text-orange-500 font-mono" title="评分维度已变更，请重新评分">
+                          需重新评分
+                        </span>
+                      ) : (
+                        <span className="text-xs text-gray-500 font-mono">
+                          {calculateWeightedScore(candidate.ai_scores as CandidateScores, weights)}分
+                        </span>
+                      )
                     )}
                     <Badge
                       variant={
@@ -909,7 +1011,8 @@ export default function ProjectDetailPage() {
                     </Button>
                   </div>
                 </div>
-              ))}
+              );
+              })}
               {displayedCandidates.length === 0 && (
                 <p className="text-center text-sm text-gray-400 py-4">没有匹配的候选人</p>
               )}
@@ -956,6 +1059,24 @@ export default function ProjectDetailPage() {
               className="bg-red-600 hover:bg-red-700"
             >
               确认删除
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Rescore AlertDialog - shown when dimension keys changed after JD save */}
+      <AlertDialog open={showRescoreDialog} onOpenChange={setShowRescoreDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>评分维度已变更</AlertDialogTitle>
+            <AlertDialogDescription>
+              您修改了评分维度，已有候选人的评分与新维度不匹配，当前评分数据已失效。建议立即重新评分，以获得准确的结果。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setNeedsRescore(true)}>稍后处理</AlertDialogCancel>
+            <AlertDialogAction onClick={handleRescoreAll} disabled={rescoring}>
+              {rescoring ? '评分中...' : '立即重新评分'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

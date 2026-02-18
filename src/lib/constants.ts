@@ -117,13 +117,24 @@ export function calculateWeightedScore(
   scores: Record<string, number>,
   weights: DimensionWeights
 ): number {
-  const totalWeight = Object.values(weights).reduce((a, b) => a + b, 0);
-  if (totalWeight === 0) return 0;
-
   let weightedSum = 0;
+  let effectiveWeight = 0;
+
   for (const [key, weight] of Object.entries(weights)) {
-    const score = scores[key] ?? 0;
-    weightedSum += score * weight;
+    if (scores[key] !== undefined) {
+      weightedSum += scores[key] * weight;
+      effectiveWeight += weight;
+    }
   }
-  return Math.round(weightedSum / totalWeight);
+
+  if (effectiveWeight === 0) return 0;
+  return Math.round(weightedSum / effectiveWeight);
+}
+
+/** 检测候选人评分的维度 key 与当前维度配置是否不匹配（即评分已过时） */
+export function isScoreStale(
+  scores: Record<string, number>,
+  dimensions: DimensionConfig[]
+): boolean {
+  return dimensions.some((d) => !(d.key in scores));
 }
