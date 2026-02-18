@@ -10,13 +10,40 @@ import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { ArrowUpRight } from 'lucide-react';
 import Link from 'next/link';
-import type { Profile } from '@/types';
+import type { Profile, PlanTier } from '@/types';
+
+const ADMIN_EMAILS = ['632402161@qq.com'];
+const TIER_OPTIONS: { value: PlanTier; label: string }[] = [
+  { value: 'free', label: '免费版' },
+  { value: 'basic', label: '基础版' },
+  { value: 'pro', label: '专业版' },
+  { value: 'enterprise', label: '企业版' },
+];
 
 export default function SettingsPage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [fullName, setFullName] = useState('');
   const [loading, setLoading] = useState(false);
+  const [switchingTier, setSwitchingTier] = useState(false);
   const supabase = createClient();
+
+  const isAdmin = profile?.email && ADMIN_EMAILS.includes(profile.email);
+
+  async function handleSwitchTier(tier: PlanTier) {
+    if (!profile || tier === profile.plan_tier) return;
+    setSwitchingTier(true);
+    const { error } = await supabase
+      .from('profiles')
+      .update({ plan_tier: tier })
+      .eq('id', profile.id);
+    if (error) {
+      toast.error('切换失败');
+    } else {
+      setProfile({ ...profile, plan_tier: tier });
+      toast.success(`已切换到${TIER_OPTIONS.find(t => t.value === tier)?.label}`);
+    }
+    setSwitchingTier(false);
+  }
 
   useEffect(() => {
     async function loadProfile() {
@@ -79,6 +106,25 @@ export default function SettingsPage() {
                 管理套餐 <ArrowUpRight className="h-3 w-3" />
               </Link>
             </div>
+            {isAdmin && (
+              <div className="pt-2 flex items-center gap-2 flex-wrap">
+                <span className="text-xs text-gray-400 mr-1">切换版本：</span>
+                {TIER_OPTIONS.map((t) => (
+                  <button
+                    key={t.value}
+                    onClick={() => handleSwitchTier(t.value)}
+                    disabled={switchingTier || profile?.plan_tier === t.value}
+                    className={`text-xs px-3 py-1.5 rounded-lg border transition-colors ${
+                      profile?.plan_tier === t.value
+                        ? 'bg-blue-500 text-white border-blue-500'
+                        : 'bg-white text-gray-600 border-gray-200 hover:border-blue-300 hover:text-blue-600'
+                    } disabled:opacity-50`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <Button
             onClick={handleSave}
