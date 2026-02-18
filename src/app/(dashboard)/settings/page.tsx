@@ -12,7 +12,7 @@ import { ArrowUpRight } from 'lucide-react';
 import Link from 'next/link';
 import type { Profile, PlanTier } from '@/types';
 
-const ADMIN_EMAILS = ['632402161@qq.com'];
+const ADMIN_EMAILS = ['632402161@qq.com', 'yanyu7573@gmail.com'];
 const TIER_OPTIONS: { value: PlanTier; label: string }[] = [
   { value: 'free', label: '免费版' },
   { value: 'basic', label: '基础版' },
