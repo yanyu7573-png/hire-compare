@@ -129,11 +129,12 @@ function ChatMessage({ message, onAction }: {
 }
 
 export function ChatPanel() {
-  const { messages, isOpen, isLoading, toggleChat, sendMessage, onAction } = useChatContext();
+  const { messages, isOpen, isLoading, inputHint, clearHint, toggleChat, sendMessage, onAction } = useChatContext();
   const { canChat, loading: planLoading } = usePlanCheck();
   const [input, setInput] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const hintAppliedRef = useRef('');
 
   // Position & size state
   const [pos, setPos] = useState({ x: 0, y: 0, width: 380, height: 520 });
@@ -169,6 +170,23 @@ export function ChatPanel() {
       setTimeout(() => inputRef.current?.focus(), 100);
     }
   }, [isOpen]);
+
+  // Apply hint to input when chat opens with a hint
+  useEffect(() => {
+    if (isOpen && inputHint && inputHint !== hintAppliedRef.current) {
+      setInput(inputHint);
+      hintAppliedRef.current = inputHint;
+      clearHint();
+      setTimeout(() => {
+        inputRef.current?.focus();
+        // Move cursor to end
+        if (inputRef.current) {
+          inputRef.current.selectionStart = inputRef.current.value.length;
+          inputRef.current.selectionEnd = inputRef.current.value.length;
+        }
+      }, 150);
+    }
+  }, [isOpen, inputHint, clearHint]);
 
   // --- Drag logic ---
   const handleDragStart = useCallback((e: React.MouseEvent) => {

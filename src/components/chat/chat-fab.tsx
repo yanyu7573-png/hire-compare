@@ -26,7 +26,7 @@ function getHintForPath(path: string): { text: string; message: string } | null 
 }
 
 export function ChatFab() {
-  const { isOpen, toggleChat, openAndSend, pageContext } = useChatContext();
+  const { isOpen, toggleChat, openWithHint, pageContext } = useChatContext();
   const [pos, setPos] = useState({ x: 24, y: 0 });
   const [initialized, setInitialized] = useState(false);
   const [showHint, setShowHint] = useState(false);
@@ -150,7 +150,7 @@ export function ChatFab() {
             <button
               onClick={() => {
                 setHintDismissed(true);
-                openAndSend(hint.message);
+                openWithHint(hint.message);
               }}
               className="flex items-center gap-2 text-left group"
             >

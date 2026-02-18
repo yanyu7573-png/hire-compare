@@ -34,9 +34,11 @@ interface ChatContextValue {
   messages: ChatMessage[];
   isOpen: boolean;
   isLoading: boolean;
+  inputHint: string;
   pageContext: PageContext;
   toggleChat: () => void;
-  openAndSend: (content: string) => void;
+  openWithHint: (hint: string) => void;
+  clearHint: () => void;
   sendMessage: (content: string) => Promise<void>;
   setPageContext: (ctx: Partial<PageContext>) => void;
   onAction?: (type: string, payload: any) => void;
@@ -60,16 +62,19 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const onActionRef = useRef<((type: string, payload: any) => void) | undefined>(undefined);
   const lastProjectIdRef = useRef<string | undefined>(undefined);
 
+  const [inputHint, setInputHint] = useState('');
+
   const toggleChat = useCallback(() => {
     setIsOpen((prev) => !prev);
   }, []);
 
-  // Queue a message to send after chat opens
-  const pendingMessageRef = useRef<string | null>(null);
-
-  const openAndSend = useCallback((content: string) => {
-    pendingMessageRef.current = content;
+  const openWithHint = useCallback((hint: string) => {
+    setInputHint(hint);
     setIsOpen(true);
+  }, []);
+
+  const clearHint = useCallback(() => {
+    setInputHint('');
   }, []);
 
   const setPageContext = useCallback((ctx: Partial<PageContext>) => {
@@ -177,26 +182,17 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     }
   }, [messages]);
 
-  // Send pending message after chat opens
-  useEffect(() => {
-    if (isOpen && pendingMessageRef.current && !isLoading) {
-      const msg = pendingMessageRef.current;
-      pendingMessageRef.current = null;
-      // Small delay so the panel renders first
-      const t = setTimeout(() => sendMessage(msg), 200);
-      return () => clearTimeout(t);
-    }
-  }, [isOpen, isLoading, sendMessage]);
-
   return (
     <ChatContext.Provider
       value={{
         messages,
         isOpen,
         isLoading,
+        inputHint,
         pageContext,
         toggleChat,
-        openAndSend,
+        openWithHint,
+        clearHint,
         sendMessage,
         setPageContext,
         onAction: onActionRef.current,
