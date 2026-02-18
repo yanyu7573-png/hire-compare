@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Upload, BarChart3, Download, Zap, Shield, Users, ArrowRight, Check, Menu, X } from 'lucide-react';
+import { Upload, BarChart3, Download, Zap, Shield, Users, ArrowRight, Check, Menu, X, Sparkles } from 'lucide-react';
 import { LogoIcon } from '@/components/logo';
 import { LandingMobileNav } from '@/components/layout/landing-mobile-nav';
 
@@ -44,10 +44,45 @@ const features = [
 ];
 
 const plans = [
-  { name: '免费版', price: '0', features: ['10 个候选人额度', 'AI 解析评分', '基础对比表格', '不限项目数'], highlight: false },
-  { name: '基础版', price: '29', features: ['50 个候选人额度', '自定义权重', '导出 PDF / Excel', '不限项目数'], highlight: false },
-  { name: '专业版', price: '79', features: ['200 个候选人额度', '网络调研功能', '全部功能解锁', '优先技术支持'], highlight: true },
-  { name: '企业版', price: '199', features: ['1000 个候选人额度', '定制化服务', '全部功能解锁', '专属技术支持'], highlight: false },
+  {
+    name: '免费版', price: '0', highlight: false,
+    features: [
+      { text: '10 个候选人永久额度', isNew: false },
+      { text: 'AI 解析评分', isNew: false },
+      { text: '基础对比表格', isNew: false },
+      { text: '不限项目数', isNew: false },
+    ],
+  },
+  {
+    name: '基础版', price: '29', highlight: false,
+    features: [
+      { text: '15 个候选人/周', isNew: false },
+      { text: 'AI 智能优化 JD', isNew: true },
+      { text: 'AI 推荐评分维度', isNew: true },
+      { text: '自定义权重', isNew: true },
+      { text: '不限项目数', isNew: false },
+    ],
+  },
+  {
+    name: '专业版', price: '79', highlight: true,
+    features: [
+      { text: '50 个候选人/周', isNew: false },
+      { text: '导出 PDF / Excel', isNew: true },
+      { text: 'AI 对话助手', isNew: true },
+      { text: '包含基础版全部功能', isNew: false },
+      { text: '优先技术支持', isNew: false },
+    ],
+  },
+  {
+    name: '企业版', price: '199', highlight: false,
+    features: [
+      { text: '70 个候选人/周', isNew: false },
+      { text: '网络调研功能', isNew: true },
+      { text: 'AI 高级模型 (Sonnet)', isNew: true },
+      { text: '包含专业版全部功能', isNew: false },
+      { text: '专属技术支持', isNew: false },
+    ],
+  },
 ];
 
 const steps = [
@@ -186,9 +221,21 @@ export default function LandingPage() {
                 </div>
                 <ul className="space-y-3 mb-8">
                   {plan.features.map((f) => (
-                    <li key={f} className="flex items-start gap-2.5 text-sm">
-                      <Check className={`h-4 w-4 mt-0.5 shrink-0 ${plan.highlight ? 'text-blue-200' : 'text-blue-500'}`} />
-                      <span className={plan.highlight ? 'text-blue-50' : 'text-gray-600'}>{f}</span>
+                    <li key={f.text} className="flex items-start gap-2.5 text-sm">
+                      {f.isNew ? (
+                        <Sparkles className={`h-4 w-4 mt-0.5 shrink-0 ${plan.highlight ? 'text-sky-300' : 'text-sky-500'}`} />
+                      ) : (
+                        <Check className={`h-4 w-4 mt-0.5 shrink-0 ${plan.highlight ? 'text-blue-200' : 'text-blue-500'}`} />
+                      )}
+                      <span className={`${plan.highlight ? 'text-blue-50' : 'text-gray-600'} ${f.isNew ? 'font-medium' : ''}`}>
+                        {f.text}
+                        {f.isNew && !plan.highlight && (
+                          <span className="ml-1.5 text-[10px] font-semibold text-sky-600 bg-sky-50 px-1.5 py-0.5 rounded">NEW</span>
+                        )}
+                        {f.isNew && plan.highlight && (
+                          <span className="ml-1.5 text-[10px] font-semibold text-white bg-white/20 px-1.5 py-0.5 rounded">NEW</span>
+                        )}
+                      </span>
                     </li>
                   ))}
                 </ul>
