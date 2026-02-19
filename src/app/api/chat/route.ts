@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
 
     const stream = claude.messages.stream({
       model,
-      max_tokens: 4096,
+      max_tokens: 2048,
       system: systemPrompt,
       messages: messages.map((m) => ({
         role: m.role,
