@@ -6,19 +6,20 @@ import { PARSE_RESUME_PROMPT } from '@/lib/claude/prompts';
 import { requireAuth } from '@/lib/api-auth';
 import { extractJSON } from '@/lib/utils';
 
-export const maxDuration = 60; // Vercel timeout: 60s (Hobby plan max)
+export const maxDuration = 300;
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const ALLOWED_TYPES = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/msword'];
 
 export async function POST(request: NextRequest) {
+  let candidateId = '';
   try {
     const { user, error: authError } = await requireAuth();
     if (authError) return authError;
 
     const formData = await request.formData();
     const file = formData.get('file') as File;
-    const candidateId = formData.get('candidateId') as string;
+    candidateId = formData.get('candidateId') as string;
     const projectId = formData.get('projectId') as string;
 
     if (!file || !candidateId) {
@@ -75,12 +76,16 @@ export async function POST(request: NextRequest) {
 
     const parsedData = JSON.parse(jsonStr);
 
-    // Get project JD and dimensions for scoring
+    // Get project JD and dimensions for scoring — also verify ownership
     const { data: project } = await supabase
       .from('projects')
-      .select('job_description, dimensions')
+      .select('job_description, dimensions, user_id')
       .eq('id', projectId)
       .single();
+
+    if (!project || project.user_id !== user!.id) {
+      return NextResponse.json({ error: '无权操作' }, { status: 403 });
+    }
 
     let aiScores = null;
     let aiScoreReasons = null;
@@ -136,6 +141,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, parsedData });
   } catch (error: any) {
     console.error('Resume parse error:', error);
+    if (candidateId) {
+      try {
+        const supabase = createAdminClient();
+        await supabase
+          .from('candidates')
+          .update({ status: 'error', error_message: error.message || '解析失败' })
+          .eq('id', candidateId);
+      } catch {}
+    }
     return NextResponse.json(
       { error: error.message || '解析失败' },
       { status: 500 }

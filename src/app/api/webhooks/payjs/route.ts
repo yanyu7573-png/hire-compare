@@ -100,14 +100,16 @@ export async function POST(request: NextRequest) {
       const newExpiry = new Date(baseDate);
       newExpiry.setMonth(newExpiry.getMonth() + order.months);
 
-      // Reset weekly quota when upgrading
+      // Reset weekly quota when upgrading; next reset is 7 days from now
+      const nextResetAt = new Date(now);
+      nextResetAt.setDate(nextResetAt.getDate() + 7);
       await supabase
         .from('profiles')
         .update({
           plan_tier: order.plan_tier,
           plan_expires_at: newExpiry.toISOString(),
           quota_used: 0,
-          quota_reset_at: now.toISOString(),
+          quota_reset_at: nextResetAt.toISOString(),
         })
         .eq('id', order.user_id);
     }

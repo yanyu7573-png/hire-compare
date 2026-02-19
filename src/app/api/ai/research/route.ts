@@ -7,7 +7,7 @@ import { extractJSON } from '@/lib/utils';
 
 export async function POST(request: NextRequest) {
   try {
-    const { tier, error: authError } = await requireAuth();
+    const { user, tier, error: authError } = await requireAuth();
     if (authError) return authError;
     const planError = requirePlanFeature(tier, 'web_research');
     if (planError) return planError;
@@ -20,12 +20,16 @@ export async function POST(request: NextRequest) {
     const supabase = createAdminClient();
     const { data: candidate } = await supabase
       .from('candidates')
-      .select('*')
+      .select('*, projects!inner(user_id)')
       .eq('id', candidateId)
       .single();
 
     if (!candidate) {
       return NextResponse.json({ error: '候选人不存在' }, { status: 404 });
+    }
+
+    if ((candidate as any).projects.user_id !== user!.id) {
+      return NextResponse.json({ error: '无权操作' }, { status: 403 });
     }
 
     const parsed = candidate.parsed_data as any;

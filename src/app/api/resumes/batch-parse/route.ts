@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+
+export const maxDuration = 300;
 import { getClaudeClient } from '@/lib/claude/client';
 import { buildScorePrompt } from '@/lib/claude/prompts';
 import { DEFAULT_DIMENSIONS } from '@/lib/constants';

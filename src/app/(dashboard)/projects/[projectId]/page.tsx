@@ -90,8 +90,10 @@ export default function ProjectDetailPage() {
   const [showRescoreDialog, setShowRescoreDialog] = useState(false);
   const [rescoring, setRescoring] = useState(false);
 
-  // Polling ref
+  // Polling refs
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pollStartRef = useRef<number | null>(null);
+  const POLL_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
 
   const loadData = useCallback(async () => {
     const [projectRes, candidatesRes] = await Promise.all([
@@ -119,7 +121,17 @@ export default function ProjectDetailPage() {
     const hasPending = candidates.some((c) => c.status === 'parsing' || c.status === 'scoring');
 
     if (hasPending && !pollRef.current) {
+      pollStartRef.current = Date.now();
       pollRef.current = setInterval(async () => {
+        // Timeout: stop polling after 5 minutes and mark stuck candidates as error
+        if (pollStartRef.current && Date.now() - pollStartRef.current > POLL_TIMEOUT_MS) {
+          clearInterval(pollRef.current!);
+          pollRef.current = null;
+          pollStartRef.current = null;
+          toast.error('部分候选人处理时间过长，请手动点击重试');
+          await loadData();
+          return;
+        }
         const { data } = await supabase
           .from('candidates')
           .select('*')
@@ -133,6 +145,7 @@ export default function ProjectDetailPage() {
           if (!stillPending && pollRef.current) {
             clearInterval(pollRef.current);
             pollRef.current = null;
+            pollStartRef.current = null;
           }
         }
       }, 4000);
@@ -342,12 +355,19 @@ export default function ProjectDetailPage() {
     );
 
     try {
+      let successCount = 0;
+      let failCount = 0;
       for (const candidate of scoredCandidates) {
-        await fetch('/api/ai/score', {
+        const res = await fetch('/api/ai/score', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ candidateId: candidate.id, projectId: project.id }),
         });
+        if (res.ok) {
+          successCount++;
+        } else {
+          failCount++;
+        }
       }
       // Refresh from DB after all done
       const { data } = await supabase
@@ -356,7 +376,11 @@ export default function ProjectDetailPage() {
         .eq('project_id', projectId)
         .order('created_at');
       if (data) setCandidates(data as Candidate[]);
-      toast.success(`已重新评分 ${scoredCandidates.length} 位候选人`);
+      if (failCount > 0) {
+        toast.warning(`${successCount} 位成功，${failCount} 位评分失败`);
+      } else {
+        toast.success(`已重新评分 ${successCount} 位候选人`);
+      }
     } catch {
       toast.error('重新评分失败，请手动重试');
       await loadData();

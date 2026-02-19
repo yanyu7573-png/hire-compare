@@ -39,6 +39,7 @@ export default function ComparePage() {
   const [weights, setWeights] = useState<DimensionWeights>(DEFAULT_WEIGHTS);
   const [loading, setLoading] = useState(true);
   const [scoring, setScoring] = useState(false);
+  const [scoreProgress, setScoreProgress] = useState<{ current: number; total: number } | null>(null);
   const [snapshots, setSnapshots] = useState<Comparison[]>([]);
   const [savingSnapshot, setSavingSnapshot] = useState(false);
   const supabase = createClient();
@@ -191,23 +192,39 @@ export default function ComparePage() {
       return;
     }
     setScoring(true);
-    try {
-      const candidateIds = candidates.map((c) => c.id);
-      const res = await fetch('/api/resumes/batch-parse', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ candidateIds, projectId }),
-      });
-      if (res.ok) {
-        toast.success('重新评分完成');
-        await loadData();
-      } else {
-        toast.error('评分失败');
+    const toRescore = candidates.filter((c) => c.parsed_data);
+    setScoreProgress({ current: 0, total: toRescore.length });
+
+    let successCount = 0;
+    let failCount = 0;
+
+    for (let i = 0; i < toRescore.length; i++) {
+      setScoreProgress({ current: i + 1, total: toRescore.length });
+      try {
+        const res = await fetch('/api/ai/score', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ candidateId: toRescore[i].id, projectId }),
+        });
+        if (res.ok) {
+          successCount++;
+        } else {
+          failCount++;
+        }
+      } catch {
+        failCount++;
       }
-    } catch {
-      toast.error('评分请求失败');
     }
+
+    setScoreProgress(null);
     setScoring(false);
+    await loadData();
+
+    if (failCount > 0) {
+      toast.error(`${failCount} 位评分失败，${successCount} 位成功`);
+    } else {
+      toast.success(`已重新评分 ${successCount} 位候选人`);
+    }
   }
 
   function openPdfTemplate(template: 'comparison' | 'ranking' | 'interview' | 'candidate-all') {
@@ -334,7 +351,9 @@ export default function ComparePage() {
           )}
           <Button variant="outline" size="sm" onClick={rescoreAll} disabled={scoring}>
             <RefreshCw className={`h-4 w-4 mr-1 ${scoring ? 'animate-spin' : ''}`} />
-            重新评分
+            {scoreProgress
+              ? `评分中 ${scoreProgress.current}/${scoreProgress.total}`
+              : '重新评分'}
           </Button>
           {canExport ? (
             <>

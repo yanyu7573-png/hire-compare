@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { Check, Crown, Users, Loader2, QrCode, ShoppingCart, Sparkles } from 'lucide-react';
 import type { PlanTier } from '@/types';
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
 
 const PLAN_ORDER: PlanTier[] = ['free', 'basic', 'pro', 'enterprise'];
@@ -38,6 +39,7 @@ function FeatureRow({ enabled, label }: { enabled: boolean; label: string }) {
 }
 
 export default function BillingPage() {
+  const router = useRouter();
   const {
     tier: currentTier, usedCount, maxQuota, remaining, bonusQuota,
     isExpired, expiresAt, loading: planLoading,
@@ -85,10 +87,10 @@ export default function BillingPage() {
           setDialogOpen(false);
           setPaymentInfo(null);
           toast.success('支付成功！');
-          window.location.reload();
+          router.refresh();
         }
       } catch {
-        // Silently continue polling
+        // Network error — silently continue polling
       }
     }, 3000);
 

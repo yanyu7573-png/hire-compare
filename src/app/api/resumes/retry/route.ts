@@ -7,14 +7,16 @@ import { requireAuth } from '@/lib/api-auth';
 import { extractJSON } from '@/lib/utils';
 import { DEFAULT_DIMENSIONS } from '@/lib/constants';
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export async function POST(request: NextRequest) {
+  let candidateId = '';
   try {
     const { user, error: authError } = await requireAuth();
     if (authError) return authError;
 
-    const { candidateId } = await request.json();
+    const body = await request.json();
+    candidateId = body.candidateId;
     if (!candidateId) {
       return NextResponse.json({ error: '缺少 candidateId' }, { status: 400 });
     }
@@ -149,19 +151,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error('Resume retry error:', error);
-
-    // Try to update status to error
-    try {
-      const supabase = createAdminClient();
-      const { candidateId } = await (error as any)._body?.json?.() || {};
-      if (candidateId) {
+    if (candidateId) {
+      try {
+        const supabase = createAdminClient();
         await supabase
           .from('candidates')
-          .update({ status: 'error', error_message: error.message })
+          .update({ status: 'error', error_message: error.message || '重试失败' })
           .eq('id', candidateId);
-      }
-    } catch {}
-
+      } catch {}
+    }
     return NextResponse.json(
       { error: error.message || '重试失败' },
       { status: 500 }

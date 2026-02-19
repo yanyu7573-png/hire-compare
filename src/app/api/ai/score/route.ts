@@ -7,11 +7,14 @@ import { requireAuth } from '@/lib/api-auth';
 import { extractJSON } from '@/lib/utils';
 
 export async function POST(request: NextRequest) {
+  let candidateId = '';
   try {
     const { error: authError } = await requireAuth();
     if (authError) return authError;
 
-    const { candidateId, projectId } = await request.json();
+    const body = await request.json();
+    candidateId = body.candidateId;
+    const { projectId } = body;
 
     if (!candidateId || !projectId) {
       return NextResponse.json({ error: '缺少参数' }, { status: 400 });
@@ -73,6 +76,15 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, scores: scoreData });
   } catch (error: any) {
+    if (candidateId) {
+      try {
+        const supabase = createAdminClient();
+        await supabase
+          .from('candidates')
+          .update({ status: 'error', error_message: error.message || '评分失败' })
+          .eq('id', candidateId);
+      } catch {}
+    }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
