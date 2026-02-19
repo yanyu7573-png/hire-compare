@@ -195,13 +195,37 @@ export function ComparisonTable({ candidates, weights, dimensions, projectId }: 
               <TableCell className="sticky left-0 z-10 bg-white border-r font-medium text-sm">
                 AI评语
               </TableCell>
-              {ranked.map((r) => (
-                <TableCell key={r.candidate.id}>
-                  <p className="text-xs text-gray-600 max-w-[200px] line-clamp-3">
-                    {r.candidate.ai_summary || '暂无评语'}
-                  </p>
-                </TableCell>
-              ))}
+              {ranked.map((r) => {
+                const summary = r.candidate.ai_summary || '';
+                const prosMatch = summary.match(/【优点】([\s\S]*?)(?=【不足】|$)/);
+                const consMatch = summary.match(/【不足】([\s\S]*?)$/);
+                const pros = prosMatch?.[1]?.trim();
+                const cons = consMatch?.[1]?.trim();
+                return (
+                  <TableCell key={r.candidate.id}>
+                    {pros || cons ? (
+                      <div className="space-y-1.5 max-w-[200px]">
+                        {pros && (
+                          <div>
+                            <span className="text-[10px] font-semibold text-green-600 uppercase tracking-wide">优点</span>
+                            <p className="text-xs text-gray-600 mt-0.5 line-clamp-3">{pros}</p>
+                          </div>
+                        )}
+                        {cons && (
+                          <div>
+                            <span className="text-[10px] font-semibold text-red-500 uppercase tracking-wide">不足</span>
+                            <p className="text-xs text-gray-500 mt-0.5 line-clamp-3">{cons}</p>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-gray-600 max-w-[200px] line-clamp-3">
+                        {summary || '暂无评语'}
+                      </p>
+                    )}
+                  </TableCell>
+                );
+              })}
             </TableRow>
           </TableBody>
         </Table>
