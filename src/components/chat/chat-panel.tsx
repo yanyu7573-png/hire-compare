@@ -152,6 +152,11 @@ export function ChatPanel() {
   const [sizeAnim, setSizeAnim] = useState(false);
   const preMaximizePos = useRef({ x: 0, y: 0, width: 380, height: 520 });
 
+  // Zoom/scale state (60% – 100%)
+  const [panelScale, setPanelScale] = useState(1);
+  function zoomOut() { setPanelScale((p) => Math.max(0.6, parseFloat((p - 0.1).toFixed(1)))); }
+  function zoomIn()  { setPanelScale((p) => Math.min(1.0, parseFloat((p + 0.1).toFixed(1)))); }
+
   // Drag state refs
   const dragging = useRef(false);
   const dragOffset = useRef({ x: 0, y: 0 });
@@ -336,6 +341,8 @@ export function ChatPanel() {
         top: pos.y,
         width: pos.width,
         height: pos.height,
+        transform: `scale(${panelScale})`,
+        transformOrigin: 'top left',
         ...(sizeAnim && {
           transition: 'left 0.25s ease, top 0.25s ease, width 0.25s ease, height 0.25s ease, opacity 0.2s ease, transform 0.2s ease',
         }),
@@ -350,7 +357,29 @@ export function ChatPanel() {
           <Sparkles className="h-4 w-4" />
           <span className="font-medium text-sm">AI 招聘助手</span>
         </div>
-        <div className="flex items-center gap-0.5">
+        <div className="flex items-center gap-1">
+          {/* Zoom controls */}
+          <div className="flex items-center gap-0.5 bg-white/10 rounded-full px-1.5 py-0.5 mr-1">
+            <button
+              onClick={zoomOut}
+              disabled={panelScale <= 0.6}
+              aria-label="缩小"
+              className="w-5 h-5 flex items-center justify-center rounded-full hover:bg-white/20 transition-colors disabled:opacity-30 text-xs font-bold leading-none"
+            >
+              −
+            </button>
+            <span className="text-[11px] w-7 text-center select-none tabular-nums">
+              {Math.round(panelScale * 100)}%
+            </span>
+            <button
+              onClick={zoomIn}
+              disabled={panelScale >= 1.0}
+              aria-label="放大"
+              className="w-5 h-5 flex items-center justify-center rounded-full hover:bg-white/20 transition-colors disabled:opacity-30 text-xs font-bold leading-none"
+            >
+              +
+            </button>
+          </div>
           <button
             onClick={toggleMaximize}
             aria-label={isMaximized ? '还原' : '最大化'}
