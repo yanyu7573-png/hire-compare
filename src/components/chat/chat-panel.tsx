@@ -140,6 +140,10 @@ export function ChatPanel() {
   const [pos, setPos] = useState({ x: 0, y: 0, width: 380, height: 520 });
   const [initialized, setInitialized] = useState(false);
 
+  // Animation state — keep panel mounted during exit so transition plays
+  const [visible, setVisible] = useState(false);
+  const [animOpen, setAnimOpen] = useState(false);
+
   // Drag state refs
   const dragging = useRef(false);
   const dragOffset = useRef({ x: 0, y: 0 });
@@ -147,6 +151,18 @@ export function ChatPanel() {
   // Resize state refs
   const resizing = useRef(false);
   const resizeStart = useRef({ x: 0, y: 0, width: 0, height: 0 });
+
+  // Drive enter/exit animations — delay unmount so the exit transition plays
+  useEffect(() => {
+    if (isOpen) {
+      setVisible(true);
+      requestAnimationFrame(() => setAnimOpen(true));
+    } else {
+      setAnimOpen(false);
+      const t = setTimeout(() => setVisible(false), 200);
+      return () => clearTimeout(t);
+    }
+  }, [isOpen]);
 
   // Initialize position to bottom-left on first open
   useEffect(() => {
@@ -271,11 +287,13 @@ export function ChatPanel() {
   }
 
   if (planLoading) return null;
-  if (!isOpen) return null;
+  if (!visible) return null;
 
   return (
     <div
-      className="fixed z-50 flex flex-col rounded-2xl bg-white border border-gray-200 shadow-2xl overflow-hidden"
+      className={`fixed z-50 flex flex-col rounded-2xl bg-white border border-gray-200 shadow-2xl overflow-hidden transition-all duration-200 ease-out origin-bottom-left ${
+        animOpen ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 translate-y-3'
+      }`}
       style={{
         left: pos.x,
         top: pos.y,

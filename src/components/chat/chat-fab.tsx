@@ -31,6 +31,7 @@ export function ChatFab() {
   const [initialized, setInitialized] = useState(false);
   const [showHint, setShowHint] = useState(false);
   const [hintDismissed, setHintDismissed] = useState(false);
+  const [fabReady, setFabReady] = useState(false);
   const dragging = useRef(false);
   const offset = useRef({ x: 0, y: 0 });
   const totalMoved = useRef(0);
@@ -45,6 +46,12 @@ export function ChatFab() {
       setInitialized(true);
     }
   }, [initialized]);
+
+  // Fade-in on first mount
+  useEffect(() => {
+    const t = setTimeout(() => setFabReady(true), 150);
+    return () => clearTimeout(t);
+  }, []);
 
   // Show hint after a short delay on relevant pages, dismiss after a while
   useEffect(() => {
@@ -128,12 +135,19 @@ export function ChatFab() {
     document.addEventListener('touchend', onTouchEnd);
   }, [pos.x, pos.y, toggleChat, clampPos]);
 
-  if (isOpen) return null;
-
-  const shouldShowHint = showHint && !hintDismissed && hint;
+  const shouldShowHint = showHint && !hintDismissed && hint && !isOpen;
 
   return (
-    <div className="fixed z-50" style={{ left: pos.x, top: pos.y }}>
+    <div
+      className="fixed z-50 transition-all duration-200 ease-out"
+      style={{
+        left: pos.x,
+        top: pos.y,
+        opacity: isOpen ? 0 : (fabReady ? 1 : 0),
+        transform: isOpen ? 'scale(0.75)' : (fabReady ? 'scale(1)' : 'scale(0.8)'),
+        pointerEvents: isOpen ? 'none' : 'auto',
+      }}
+    >
       {/* Contextual hint bubble */}
       {shouldShowHint && (
         <div
@@ -172,8 +186,8 @@ export function ChatFab() {
         onMouseDown={handleMouseDown}
         onTouchStart={handleTouchStart}
         aria-label="打开 AI 对话助手"
-        className={`flex items-center justify-center rounded-full shadow-lg hover:shadow-xl transition-shadow select-none ${
-          hint && !hintDismissed ? 'animate-pulse' : ''
+        className={`flex items-center justify-center rounded-full shadow-lg hover:shadow-xl transition-all select-none ${
+          hint && !hintDismissed ? 'ring-2 ring-blue-300 ring-offset-2' : ''
         }`}
         style={{
           width: SIZE,
