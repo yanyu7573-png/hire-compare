@@ -163,7 +163,7 @@ export function ChatPanel() {
 
   // Resize state refs
   const resizing = useRef(false);
-  const resizeStart = useRef({ x: 0, y: 0, width: 0, height: 0 });
+  const resizeStart = useRef({ mouseX: 0, mouseY: 0, panelX: 0, panelY: 0, panelW: 0, panelH: 0 });
 
   // Drive enter/exit animations — delay unmount so the exit transition plays
   useEffect(() => {
@@ -254,37 +254,48 @@ export function ChatPanel() {
     document.addEventListener('mouseup', onMouseUp);
   }, []);
 
-  // --- Resize logic (DOM-direct during resize) ---
-  const handleResizeStart = useCallback((e: React.MouseEvent) => {
+  // --- Resize logic — supports all 8 directions (DOM-direct, sync on mouseup) ---
+  const handleResizeStart = useCallback((e: React.MouseEvent, dir: string) => {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
     resizing.current = true;
     resizeStart.current = {
-      x: e.clientX,
-      y: e.clientY,
-      width: posRef.current.width,
-      height: posRef.current.height,
+      mouseX: e.clientX,
+      mouseY: e.clientY,
+      panelX: posRef.current.x,
+      panelY: posRef.current.y,
+      panelW: posRef.current.width,
+      panelH: posRef.current.height,
     };
 
     function onMouseMove(ev: MouseEvent) {
       if (!resizing.current) return;
+      const dx = ev.clientX - resizeStart.current.mouseX;
+      const dy = ev.clientY - resizeStart.current.mouseY;
+      const { panelX, panelY, panelW, panelH } = resizeStart.current;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      const dx = ev.clientX - resizeStart.current.x;
-      const dy = ev.clientY - resizeStart.current.y;
-      const newWidth = clamp(resizeStart.current.width + dx, MIN_WIDTH, vw - posRef.current.x);
-      const newHeight = clamp(resizeStart.current.height + dy, MIN_HEIGHT, vh - posRef.current.y);
-      posRef.current = { ...posRef.current, width: newWidth, height: newHeight };
+
+      let x = panelX, y = panelY, w = panelW, h = panelH;
+
+      if (dir.includes('e')) w = clamp(panelW + dx, MIN_WIDTH, vw - panelX);
+      if (dir.includes('s')) h = clamp(panelH + dy, MIN_HEIGHT, vh - panelY);
+      if (dir.includes('w')) { w = clamp(panelW - dx, MIN_WIDTH, panelX + panelW); x = panelX + panelW - w; }
+      if (dir.includes('n')) { h = clamp(panelH - dy, MIN_HEIGHT, panelY + panelH); y = panelY + panelH - h; }
+
+      posRef.current = { x, y, width: w, height: h };
       if (panelRef.current) {
-        panelRef.current.style.width = `${newWidth}px`;
-        panelRef.current.style.height = `${newHeight}px`;
+        panelRef.current.style.left   = `${x}px`;
+        panelRef.current.style.top    = `${y}px`;
+        panelRef.current.style.width  = `${w}px`;
+        panelRef.current.style.height = `${h}px`;
       }
     }
 
     function onMouseUp() {
       resizing.current = false;
-      setPos(posRef.current); // sync React state once
+      setPos(posRef.current);
       document.removeEventListener('mousemove', onMouseMove);
       document.removeEventListener('mouseup', onMouseUp);
     }
@@ -479,23 +490,17 @@ export function ChatPanel() {
         </>
       )}
 
-      {/* Resize handle - bottom right corner */}
-      <div
-        onMouseDown={handleResizeStart}
-        role="separator"
-        aria-label="调整窗口大小"
-        className="absolute bottom-0 right-0 w-5 h-5 cursor-nwse-resize flex items-end justify-end pb-1 pr-1 group"
-        style={{ touchAction: 'none' }}
-      >
-        <svg
-          width="10"
-          height="10"
-          viewBox="0 0 10 10"
-          className="text-gray-300 group-hover:text-gray-400 transition-colors"
-        >
-          <path d="M 8 10 L 10 8 M 5 10 L 10 5 M 2 10 L 10 2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
-      </div>
+      {/* Resize handles — 4 edges + 4 corners (all DOM-direct, no re-render during drag) */}
+      {/* Edges */}
+      <div onMouseDown={(e) => handleResizeStart(e, 'n')}  style={{ touchAction: 'none' }} className="absolute top-0    left-3  right-3  h-1.5 cursor-ns-resize   z-10" />
+      <div onMouseDown={(e) => handleResizeStart(e, 's')}  style={{ touchAction: 'none' }} className="absolute bottom-0 left-3  right-3  h-1.5 cursor-ns-resize   z-10" />
+      <div onMouseDown={(e) => handleResizeStart(e, 'e')}  style={{ touchAction: 'none' }} className="absolute top-3  bottom-3 right-0  w-1.5 cursor-ew-resize   z-10" />
+      <div onMouseDown={(e) => handleResizeStart(e, 'w')}  style={{ touchAction: 'none' }} className="absolute top-3  bottom-3 left-0   w-1.5 cursor-ew-resize   z-10" />
+      {/* Corners */}
+      <div onMouseDown={(e) => handleResizeStart(e, 'nw')} style={{ touchAction: 'none' }} className="absolute top-0    left-0   w-3   h-3   cursor-nwse-resize  z-20" />
+      <div onMouseDown={(e) => handleResizeStart(e, 'ne')} style={{ touchAction: 'none' }} className="absolute top-0    right-0  w-3   h-3   cursor-nesw-resize  z-20" />
+      <div onMouseDown={(e) => handleResizeStart(e, 'sw')} style={{ touchAction: 'none' }} className="absolute bottom-0 left-0   w-3   h-3   cursor-nesw-resize  z-20" />
+      <div onMouseDown={(e) => handleResizeStart(e, 'se')} style={{ touchAction: 'none' }} className="absolute bottom-0 right-0  w-3   h-3   cursor-nwse-resize  z-20" />
     </div>
   );
 }
