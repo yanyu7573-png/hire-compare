@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { X, Send, Sparkles, ArrowUpRight, Check } from 'lucide-react';
+import { X, Send, Sparkles, ArrowUpRight, Check, Maximize2, Minimize2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useChatContext } from './chat-context';
 import { usePlanCheck } from '@/hooks/use-plan-check';
@@ -135,6 +135,9 @@ export function ChatPanel() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const hintAppliedRef = useRef('');
+  const panelRef = useRef<HTMLDivElement>(null);
+  // Mirror of pos used during drag/resize to avoid setState on every mousemove
+  const posRef = useRef({ x: 0, y: 0, width: 380, height: 520 });
 
   // Position & size state
   const [pos, setPos] = useState({ x: 0, y: 0, width: 380, height: 520 });
@@ -143,6 +146,11 @@ export function ChatPanel() {
   // Animation state — keep panel mounted during exit so transition plays
   const [visible, setVisible] = useState(false);
   const [animOpen, setAnimOpen] = useState(false);
+
+  // Maximize state
+  const [isMaximized, setIsMaximized] = useState(false);
+  const [sizeAnim, setSizeAnim] = useState(false);
+  const preMaximizePos = useRef({ x: 0, y: 0, width: 380, height: 520 });
 
   // Drag state refs
   const dragging = useRef(false);
@@ -163,6 +171,9 @@ export function ChatPanel() {
       return () => clearTimeout(t);
     }
   }, [isOpen]);
+
+  // Keep posRef in sync so drag/resize handlers always see latest values
+  useEffect(() => { posRef.current = pos; }, [pos]);
 
   // Initialize position to bottom-left on first open
   useEffect(() => {
@@ -204,39 +215,41 @@ export function ChatPanel() {
     }
   }, [isOpen, inputHint, clearHint]);
 
-  // --- Drag logic ---
+  // --- Drag logic (DOM-direct during drag, sync React state on mouseup) ---
   const handleDragStart = useCallback((e: React.MouseEvent) => {
-    // Only left button
     if (e.button !== 0) return;
     e.preventDefault();
     dragging.current = true;
     dragOffset.current = {
-      x: e.clientX - pos.x,
-      y: e.clientY - pos.y,
+      x: e.clientX - posRef.current.x,
+      y: e.clientY - posRef.current.y,
     };
 
     function onMouseMove(ev: MouseEvent) {
       if (!dragging.current) return;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      setPos((prev) => ({
-        ...prev,
-        x: clamp(ev.clientX - dragOffset.current.x, 0, vw - prev.width),
-        y: clamp(ev.clientY - dragOffset.current.y, 0, vh - prev.height),
-      }));
+      const x = clamp(ev.clientX - dragOffset.current.x, 0, vw - posRef.current.width);
+      const y = clamp(ev.clientY - dragOffset.current.y, 0, vh - posRef.current.height);
+      posRef.current = { ...posRef.current, x, y };
+      if (panelRef.current) {
+        panelRef.current.style.left = `${x}px`;
+        panelRef.current.style.top = `${y}px`;
+      }
     }
 
     function onMouseUp() {
       dragging.current = false;
+      setPos(posRef.current); // sync React state once
       document.removeEventListener('mousemove', onMouseMove);
       document.removeEventListener('mouseup', onMouseUp);
     }
 
     document.addEventListener('mousemove', onMouseMove);
     document.addEventListener('mouseup', onMouseUp);
-  }, [pos.x, pos.y]);
+  }, []);
 
-  // --- Resize logic ---
+  // --- Resize logic (DOM-direct during resize) ---
   const handleResizeStart = useCallback((e: React.MouseEvent) => {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -245,8 +258,8 @@ export function ChatPanel() {
     resizeStart.current = {
       x: e.clientX,
       y: e.clientY,
-      width: pos.width,
-      height: pos.height,
+      width: posRef.current.width,
+      height: posRef.current.height,
     };
 
     function onMouseMove(ev: MouseEvent) {
@@ -255,22 +268,45 @@ export function ChatPanel() {
       const vh = window.innerHeight;
       const dx = ev.clientX - resizeStart.current.x;
       const dy = ev.clientY - resizeStart.current.y;
-      setPos((prev) => {
-        const newWidth = clamp(resizeStart.current.width + dx, MIN_WIDTH, vw - prev.x);
-        const newHeight = clamp(resizeStart.current.height + dy, MIN_HEIGHT, vh - prev.y);
-        return { ...prev, width: newWidth, height: newHeight };
-      });
+      const newWidth = clamp(resizeStart.current.width + dx, MIN_WIDTH, vw - posRef.current.x);
+      const newHeight = clamp(resizeStart.current.height + dy, MIN_HEIGHT, vh - posRef.current.y);
+      posRef.current = { ...posRef.current, width: newWidth, height: newHeight };
+      if (panelRef.current) {
+        panelRef.current.style.width = `${newWidth}px`;
+        panelRef.current.style.height = `${newHeight}px`;
+      }
     }
 
     function onMouseUp() {
       resizing.current = false;
+      setPos(posRef.current); // sync React state once
       document.removeEventListener('mousemove', onMouseMove);
       document.removeEventListener('mouseup', onMouseUp);
     }
 
     document.addEventListener('mousemove', onMouseMove);
     document.addEventListener('mouseup', onMouseUp);
-  }, [pos.width, pos.height]);
+  }, []);
+
+  function toggleMaximize() {
+    setSizeAnim(true);
+    setTimeout(() => setSizeAnim(false), 300);
+    if (isMaximized) {
+      setPos(preMaximizePos.current);
+      setIsMaximized(false);
+    } else {
+      preMaximizePos.current = { ...posRef.current };
+      const maxW = Math.min(720, window.innerWidth - 48);
+      const maxH = Math.min(720, window.innerHeight - 48);
+      setPos({
+        x: Math.round((window.innerWidth - maxW) / 2),
+        y: Math.round((window.innerHeight - maxH) / 2),
+        width: maxW,
+        height: maxH,
+      });
+      setIsMaximized(true);
+    }
+  }
 
   async function handleSend() {
     const text = input.trim();
@@ -291,7 +327,8 @@ export function ChatPanel() {
 
   return (
     <div
-      className={`fixed z-50 flex flex-col rounded-2xl bg-white border border-gray-200 shadow-2xl overflow-hidden transition-all duration-200 ease-out origin-bottom-left ${
+      ref={panelRef}
+      className={`fixed z-50 flex flex-col rounded-2xl bg-white border border-gray-200 shadow-2xl overflow-hidden transition-[opacity,transform] duration-200 ease-out origin-bottom-left ${
         animOpen ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 translate-y-3'
       }`}
       style={{
@@ -299,6 +336,9 @@ export function ChatPanel() {
         top: pos.y,
         width: pos.width,
         height: pos.height,
+        ...(sizeAnim && {
+          transition: 'left 0.25s ease, top 0.25s ease, width 0.25s ease, height 0.25s ease, opacity 0.2s ease, transform 0.2s ease',
+        }),
       }}
     >
       {/* Header - draggable */}
@@ -310,13 +350,22 @@ export function ChatPanel() {
           <Sparkles className="h-4 w-4" />
           <span className="font-medium text-sm">AI 招聘助手</span>
         </div>
-        <button
-          onClick={toggleChat}
-          aria-label="关闭对话"
-          className="rounded-full p-1 hover:bg-white/20 transition-colors"
-        >
-          <X className="h-4 w-4" />
-        </button>
+        <div className="flex items-center gap-0.5">
+          <button
+            onClick={toggleMaximize}
+            aria-label={isMaximized ? '还原' : '最大化'}
+            className="rounded-full p-1 hover:bg-white/20 transition-colors"
+          >
+            {isMaximized ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+          </button>
+          <button
+            onClick={toggleChat}
+            aria-label="关闭对话"
+            className="rounded-full p-1 hover:bg-white/20 transition-colors"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       {!canChat ? (
@@ -406,16 +455,16 @@ export function ChatPanel() {
         onMouseDown={handleResizeStart}
         role="separator"
         aria-label="调整窗口大小"
-        className="absolute bottom-0 right-0 w-3 h-3 cursor-nwse-resize"
+        className="absolute bottom-0 right-0 w-5 h-5 cursor-nwse-resize flex items-end justify-end pb-1 pr-1 group"
         style={{ touchAction: 'none' }}
       >
         <svg
-          width="8"
-          height="8"
-          viewBox="0 0 8 8"
-          className="absolute bottom-0.5 right-0.5 text-gray-300"
+          width="10"
+          height="10"
+          viewBox="0 0 10 10"
+          className="text-gray-300 group-hover:text-gray-400 transition-colors"
         >
-          <path d="M 6 8 L 8 6 M 4 8 L 8 4 M 2 8 L 8 2" stroke="currentColor" strokeWidth="1" />
+          <path d="M 8 10 L 10 8 M 5 10 L 10 5 M 2 10 L 10 2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
         </svg>
       </div>
     </div>
