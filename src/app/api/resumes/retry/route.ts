@@ -15,8 +15,20 @@ export async function POST(request: NextRequest) {
     const { user, error: authError } = await requireAuth();
     if (authError) return authError;
 
-    const body = await request.json();
-    candidateId = body.candidateId;
+    const contentType = request.headers.get('content-type') || '';
+    const isFormData = contentType.includes('multipart/form-data');
+
+    let uploadedFile: File | null = null;
+
+    if (isFormData) {
+      const formData = await request.formData();
+      candidateId = formData.get('candidateId') as string;
+      uploadedFile = formData.get('file') as File | null;
+    } else {
+      const body = await request.json();
+      candidateId = body.candidateId;
+    }
+
     if (!candidateId) {
       return NextResponse.json({ error: '缺少 candidateId' }, { status: 400 });
     }
@@ -46,35 +58,47 @@ export async function POST(request: NextRequest) {
 
     let rawText = candidate.raw_text;
 
-    // If no raw_text, re-download from storage and extract
+    // If a file was uploaded directly (from upload page retry), extract text from it
+    if (!rawText && uploadedFile) {
+      const buffer = Buffer.from(await uploadedFile.arrayBuffer());
+      const fileType = uploadedFile.type && uploadedFile.type !== 'application/octet-stream'
+        ? uploadedFile.type
+        : uploadedFile.name;
+      rawText = await extractTextFromFile(buffer, fileType);
+
+      if (rawText && rawText.trim().length >= 10) {
+        await supabase
+          .from('candidates')
+          .update({ raw_text: rawText })
+          .eq('id', candidateId);
+      }
+    }
+
+    // If still no raw_text, try downloading from storage as last resort
     if (!rawText) {
       const { data: fileData, error: dlError } = await supabase.storage
         .from('resumes')
         .download(candidate.file_url);
 
-      if (dlError || !fileData) {
-        await supabase
-          .from('candidates')
-          .update({ status: 'error', error_message: '无法下载原始文件' })
-          .eq('id', candidateId);
-        return NextResponse.json({ error: '无法下载原始文件' }, { status: 500 });
+      if (!dlError && fileData) {
+        const buffer = Buffer.from(await fileData.arrayBuffer());
+        rawText = await extractTextFromFile(buffer, candidate.file_type);
+
+        if (rawText && rawText.trim().length >= 10) {
+          await supabase
+            .from('candidates')
+            .update({ raw_text: rawText })
+            .eq('id', candidateId);
+        }
       }
+    }
 
-      const buffer = Buffer.from(await fileData.arrayBuffer());
-      rawText = await extractTextFromFile(buffer, candidate.file_type);
-
-      if (!rawText || rawText.trim().length < 10) {
-        await supabase
-          .from('candidates')
-          .update({ status: 'error', error_message: '无法从文件中提取有效文本' })
-          .eq('id', candidateId);
-        return NextResponse.json({ error: '无法从文件中提取有效文本' }, { status: 500 });
-      }
-
+    if (!rawText || rawText.trim().length < 10) {
       await supabase
         .from('candidates')
-        .update({ raw_text: rawText })
+        .update({ status: 'error', error_message: '无法获取文件内容，请重新上传' })
         .eq('id', candidateId);
+      return NextResponse.json({ error: '无法获取文件内容，请重新上传' }, { status: 500 });
     }
 
     // Parse with Claude
