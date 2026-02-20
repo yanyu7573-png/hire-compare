@@ -3,7 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getClaudeClient } from '@/lib/claude/client';
 import { RESEARCH_PROMPT } from '@/lib/claude/prompts';
 import { requireAuth, requirePlanFeature } from '@/lib/api-auth';
-import { extractJSON } from '@/lib/utils';
+import { extractAndParseJSON } from '@/lib/utils';
 
 export async function POST(request: NextRequest) {
   try {
@@ -53,13 +53,13 @@ export async function POST(request: NextRequest) {
     });
 
     const responseText = message.content[0].type === 'text' ? message.content[0].text : '';
-    const jsonStr = extractJSON(responseText);
-    if (!jsonStr) {
+    const researchData = extractAndParseJSON(responseText);
+    if (!researchData) {
       throw new Error('调研结果解析失败');
     }
 
     const research = {
-      ...JSON.parse(jsonStr),
+      ...researchData,
       researched_at: new Date().toISOString(),
     };
 

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getClaudeClient } from '@/lib/claude/client';
 import { PARSE_JD_PROMPT } from '@/lib/claude/prompts';
 import { requireAuth } from '@/lib/api-auth';
-import { extractJSON } from '@/lib/utils';
+import { extractAndParseJSON } from '@/lib/utils';
 
 export async function POST(request: NextRequest) {
   try {
@@ -23,12 +23,12 @@ export async function POST(request: NextRequest) {
       });
 
       const responseText = message.content[0].type === 'text' ? message.content[0].text : '';
-      const jsonStr = extractJSON(responseText);
-      if (!jsonStr) {
+      const parsed = extractAndParseJSON(responseText);
+      if (!parsed) {
         throw new Error('解析失败');
       }
 
-      return NextResponse.json({ parsed: JSON.parse(jsonStr) });
+      return NextResponse.json({ parsed });
     }
 
     return NextResponse.json({ error: '未知操作' }, { status: 400 });

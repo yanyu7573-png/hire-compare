@@ -4,7 +4,7 @@ import { extractTextFromFile } from '@/lib/parsers';
 import { getClaudeClient } from '@/lib/claude/client';
 import { PARSE_RESUME_PROMPT, buildScorePrompt } from '@/lib/claude/prompts';
 import { requireAuth } from '@/lib/api-auth';
-import { extractJSON } from '@/lib/utils';
+import { extractAndParseJSON } from '@/lib/utils';
 import { DEFAULT_DIMENSIONS } from '@/lib/constants';
 
 export const maxDuration = 300;
@@ -87,16 +87,14 @@ export async function POST(request: NextRequest) {
     });
 
     const responseText = message.content[0].type === 'text' ? message.content[0].text : '';
-    const jsonStr = extractJSON(responseText);
-    if (!jsonStr) {
+    const parsedData = extractAndParseJSON(responseText);
+    if (!parsedData) {
       await supabase
         .from('candidates')
         .update({ status: 'error', error_message: 'AI解析返回格式异常' })
         .eq('id', candidateId);
       return NextResponse.json({ error: 'AI解析返回格式异常' }, { status: 500 });
     }
-
-    const parsedData = JSON.parse(jsonStr);
 
     // Score if JD exists
     const project = (candidate as any).projects;
@@ -125,9 +123,8 @@ export async function POST(request: NextRequest) {
       });
 
       const scoreText = scoreMessage.content[0].type === 'text' ? scoreMessage.content[0].text : '';
-      const scoreJsonStr = extractJSON(scoreText);
-      if (scoreJsonStr) {
-        const scoreData = JSON.parse(scoreJsonStr);
+      const scoreData = extractAndParseJSON(scoreText);
+      if (scoreData) {
         aiScores = scoreData.scores;
         aiScoreReasons = scoreData.reasons;
         aiSummary = scoreData.summary;

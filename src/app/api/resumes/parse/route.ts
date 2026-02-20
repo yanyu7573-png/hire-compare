@@ -4,7 +4,7 @@ import { extractTextFromFile } from '@/lib/parsers';
 import { getClaudeClient } from '@/lib/claude/client';
 import { PARSE_RESUME_PROMPT } from '@/lib/claude/prompts';
 import { requireAuth } from '@/lib/api-auth';
-import { extractJSON } from '@/lib/utils';
+import { extractAndParseJSON } from '@/lib/utils';
 
 export const maxDuration = 300;
 
@@ -69,12 +69,10 @@ export async function POST(request: NextRequest) {
     });
 
     const responseText = message.content[0].type === 'text' ? message.content[0].text : '';
-    const jsonStr = extractJSON(responseText);
-    if (!jsonStr) {
+    const parsedData = extractAndParseJSON(responseText);
+    if (!parsedData) {
       throw new Error('AI解析返回格式异常');
     }
-
-    const parsedData = JSON.parse(jsonStr);
 
     // Get project JD and dimensions for scoring — also verify ownership
     const { data: project } = await supabase
@@ -115,9 +113,8 @@ export async function POST(request: NextRequest) {
       });
 
       const scoreText = scoreMessage.content[0].type === 'text' ? scoreMessage.content[0].text : '';
-      const scoreJsonStr = extractJSON(scoreText);
-      if (scoreJsonStr) {
-        const scoreData = JSON.parse(scoreJsonStr);
+      const scoreData = extractAndParseJSON(scoreText);
+      if (scoreData) {
         aiScores = scoreData.scores;
         aiScoreReasons = scoreData.reasons;
         aiSummary = scoreData.summary;

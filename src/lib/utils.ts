@@ -25,6 +25,51 @@ export function extractJSON(text: string): string | null {
   return null;
 }
 
+/**
+ * Escape unescaped control characters inside JSON string values.
+ * Claude sometimes emits raw newlines/tabs inside strings which breaks JSON.parse.
+ */
+function cleanJSONControlChars(jsonStr: string): string {
+  let result = '';
+  let inString = false;
+  let escape = false;
+  for (let i = 0; i < jsonStr.length; i++) {
+    const ch = jsonStr[i];
+    const code = jsonStr.charCodeAt(i);
+    if (escape) { result += ch; escape = false; continue; }
+    if (ch === '\\' && inString) { result += ch; escape = true; continue; }
+    if (ch === '"') { inString = !inString; result += ch; continue; }
+    if (inString && code < 0x20) {
+      // Escape raw control characters that are illegal inside JSON strings
+      if (ch === '\n') result += '\\n';
+      else if (ch === '\r') result += '\\r';
+      else if (ch === '\t') result += '\\t';
+      else result += `\\u${code.toString(16).padStart(4, '0')}`;
+      continue;
+    }
+    result += ch;
+  }
+  return result;
+}
+
+/**
+ * Extract and robustly parse the first JSON object from an arbitrary string.
+ * Falls back to control-char sanitization if the first parse attempt fails.
+ */
+export function extractAndParseJSON(text: string): any | null {
+  const jsonStr = extractJSON(text);
+  if (!jsonStr) return null;
+  try {
+    return JSON.parse(jsonStr);
+  } catch {
+    try {
+      return JSON.parse(cleanJSONControlChars(jsonStr));
+    } catch {
+      return null;
+    }
+  }
+}
+
 const HTML_ESCAPE_MAP: Record<string, string> = {
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 };

@@ -6,7 +6,7 @@ import { getClaudeClient } from '@/lib/claude/client';
 import { buildScorePrompt } from '@/lib/claude/prompts';
 import { DEFAULT_DIMENSIONS } from '@/lib/constants';
 import { requireAuth } from '@/lib/api-auth';
-import { extractJSON } from '@/lib/utils';
+import { extractAndParseJSON } from '@/lib/utils';
 
 export async function POST(request: NextRequest) {
   try {
@@ -61,9 +61,8 @@ export async function POST(request: NextRequest) {
         });
 
         const text = message.content[0].type === 'text' ? message.content[0].text : '';
-        const jsonStr = extractJSON(text);
-        if (jsonStr) {
-          const scoreData = JSON.parse(jsonStr);
+        const scoreData = extractAndParseJSON(text);
+        if (scoreData) {
           await supabase.from('candidates').update({
             ai_scores: scoreData.scores,
             ai_score_reasons: scoreData.reasons,

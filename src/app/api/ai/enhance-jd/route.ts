@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getClaudeClient } from '@/lib/claude/client';
 import { ENHANCE_JD_PROMPT } from '@/lib/claude/prompts';
 import { requireAuth, requirePlanFeature } from '@/lib/api-auth';
-import { extractJSON } from '@/lib/utils';
+import { extractAndParseJSON } from '@/lib/utils';
 
 export async function POST(request: NextRequest) {
   try {
@@ -41,12 +41,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const jsonStr = extractJSON(responseText);
-    if (!jsonStr) {
+    const result = extractAndParseJSON(responseText);
+    if (!result) {
       throw new Error('AI 优化结果解析失败');
     }
-
-    const result = JSON.parse(jsonStr);
 
     // Validate weights sum to 100
     const weights = result.suggested_weights;
