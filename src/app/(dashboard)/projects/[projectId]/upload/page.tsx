@@ -99,7 +99,9 @@ export default function UploadPage() {
 
       updateFileStatus(i, 'parsing', 60);
 
-      // Parse resume via API
+      // Parse resume via API (5-minute timeout per file)
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5 * 60 * 1000);
       try {
         const formData = new FormData();
         formData.append('file', file);
@@ -109,21 +111,29 @@ export default function UploadPage() {
         const res = await fetch('/api/resumes/parse', {
           method: 'POST',
           body: formData,
+          signal: controller.signal,
         });
 
         if (!res.ok) {
-          const err = await res.json();
+          const err = await res.json().catch(() => ({}));
           throw new Error(err.error || '解析失败');
         }
 
         updateFileStatus(i, 'done', 100, undefined, candidate.id);
         await consumeQuota();
       } catch (err: any) {
-        updateFileStatus(i, 'error', 0, err.message);
+        const msg = err.name === 'AbortError'
+          ? '解析超时，请点击重试'
+          : err.message === 'Failed to fetch'
+            ? '网络异常，请点击重试'
+            : err.message || '解析失败';
+        updateFileStatus(i, 'error', 0, msg, candidate.id);
         await supabase
           .from('candidates')
-          .update({ status: 'error', error_message: err.message })
+          .update({ status: 'error', error_message: msg })
           .eq('id', candidate.id);
+      } finally {
+        clearTimeout(timeoutId);
       }
     }
 
@@ -147,6 +157,50 @@ export default function UploadPage() {
 
   function removeFile(index: number) {
     setFiles((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  async function retryFile(index: number) {
+    const f = files[index];
+    if (!f || f.status !== 'error') return;
+    // Reset to pending and reprocess just this file
+    updateFileStatus(index, 'pending', 0, undefined, f.candidateId);
+    setProcessing(true);
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { setProcessing(false); return; }
+
+    updateFileStatus(index, 'uploading', 40);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5 * 60 * 1000);
+    try {
+      const formData = new FormData();
+      formData.append('file', f.file);
+      formData.append('candidateId', f.candidateId!);
+      formData.append('projectId', projectId);
+
+      const res = await fetch('/api/resumes/retry', {
+        method: 'POST',
+        body: formData,
+        signal: controller.signal,
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || '重试失败');
+      }
+
+      updateFileStatus(index, 'done', 100, undefined, f.candidateId);
+      await consumeQuota();
+    } catch (err: any) {
+      const msg = err.name === 'AbortError'
+        ? '解析超时，请点击重试'
+        : err.message === 'Failed to fetch'
+          ? '网络异常，请点击重试'
+          : err.message || '重试失败';
+      updateFileStatus(index, 'error', 0, msg, f.candidateId);
+    } finally {
+      clearTimeout(timeoutId);
+      setProcessing(false);
+    }
   }
 
   const pendingCount = files.filter((f) => f.status === 'pending').length;
@@ -233,9 +287,22 @@ export default function UploadPage() {
                   )}
                   {f.error && <p className="text-xs text-red-500 mt-1">{f.error}</p>}
                 </div>
-                <div className="shrink-0">
+                <div className="shrink-0 flex items-center gap-2">
                   {f.status === 'done' && <CheckCircle className="h-5 w-5 text-green-500" />}
-                  {f.status === 'error' && <XCircle className="h-5 w-5 text-red-500" />}
+                  {f.status === 'error' && (
+                    <>
+                      <XCircle className="h-5 w-5 text-red-500" />
+                      {f.candidateId && (
+                        <button
+                          onClick={() => retryFile(i)}
+                          disabled={processing}
+                          className="text-xs text-blue-500 hover:text-blue-700 font-medium disabled:opacity-40"
+                        >
+                          重试
+                        </button>
+                      )}
+                    </>
+                  )}
                   {(f.status === 'uploading' || f.status === 'parsing') && (
                     <Loader2 className="h-5 w-5 text-blue-500 animate-spin" />
                   )}
