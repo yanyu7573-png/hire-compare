@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { extractTextFromFile } from '@/lib/parsers';
-import { getClaudeClient } from '@/lib/claude/client';
+import { getClaudeClient, claudeWithRetry } from '@/lib/claude/client';
 import { PARSE_RESUME_PROMPT } from '@/lib/claude/prompts';
 import { requireAuth } from '@/lib/api-auth';
 import { extractAndParseJSON } from '@/lib/utils';
@@ -56,17 +56,12 @@ export async function POST(request: NextRequest) {
 
     // Parse with Claude
     const claude = getClaudeClient();
-    const message = await claude.messages.create({
+    const message = await claudeWithRetry(() => claude.messages.create({
       model: 'claude-sonnet-4-5-20250929',
-      max_tokens: 4096,
+      max_tokens: 1500,
       temperature: 0,
-      messages: [
-        {
-          role: 'user',
-          content: PARSE_RESUME_PROMPT + rawText,
-        },
-      ],
-    });
+      messages: [{ role: 'user', content: PARSE_RESUME_PROMPT + rawText }],
+    }));
 
     const responseText = message.content[0].type === 'text' ? message.content[0].text : '';
     const parsedData = extractAndParseJSON(responseText);
@@ -100,17 +95,15 @@ export async function POST(request: NextRequest) {
       const { buildScorePrompt } = await import('@/lib/claude/prompts');
       const { DEFAULT_DIMENSIONS } = await import('@/lib/constants');
       const dimensions = project.dimensions || DEFAULT_DIMENSIONS;
-      const scoreMessage = await claude.messages.create({
+      const scoreMessage = await claudeWithRetry(() => claude.messages.create({
         model: 'claude-sonnet-4-5-20250929',
-        max_tokens: 4096,
+        max_tokens: 1500,
         temperature: 0,
-        messages: [
-          {
-            role: 'user',
-            content: buildScorePrompt(project.job_description, dimensions) + JSON.stringify(parsedData),
-          },
-        ],
-      });
+        messages: [{
+          role: 'user',
+          content: buildScorePrompt(project.job_description, dimensions) + JSON.stringify(parsedData),
+        }],
+      }));
 
       const scoreText = scoreMessage.content[0].type === 'text' ? scoreMessage.content[0].text : '';
       const scoreData = extractAndParseJSON(scoreText);

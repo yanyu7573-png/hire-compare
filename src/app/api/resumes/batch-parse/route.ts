@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 export const maxDuration = 300;
-import { getClaudeClient } from '@/lib/claude/client';
+import { getClaudeClient, claudeWithRetry } from '@/lib/claude/client';
 import { buildScorePrompt } from '@/lib/claude/prompts';
 import { DEFAULT_DIMENSIONS } from '@/lib/constants';
 import { requireAuth } from '@/lib/api-auth';
@@ -48,9 +48,9 @@ export async function POST(request: NextRequest) {
       try {
         await supabase.from('candidates').update({ status: 'scoring' }).eq('id', candidate.id);
 
-        const message = await claude.messages.create({
+        const message = await claudeWithRetry(() => claude.messages.create({
           model: 'claude-sonnet-4-5-20250929',
-          max_tokens: 4096,
+          max_tokens: 1500,
           temperature: 0,
           messages: [
             {
@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
               content: buildScorePrompt(project.job_description, dimensions) + JSON.stringify(candidate.parsed_data),
             },
           ],
-        });
+        }));
 
         const text = message.content[0].type === 'text' ? message.content[0].text : '';
         const scoreData = extractAndParseJSON(text);

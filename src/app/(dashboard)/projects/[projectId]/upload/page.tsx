@@ -121,6 +121,8 @@ export default function UploadPage() {
 
         updateFileStatus(i, 'done', 100, undefined, candidate.id);
         await consumeQuota();
+        // Brief pause between files to avoid hitting Anthropic rate limits
+        if (i < files.length - 1) await new Promise((r) => setTimeout(r, 2000));
       } catch (err: any) {
         const msg = err.name === 'AbortError'
           ? '解析超时，请点击重试'
