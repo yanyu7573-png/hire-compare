@@ -138,7 +138,16 @@ export default function UploadPage() {
     }
 
     setProcessing(false);
-    toast.success('处理完成');
+    const errorCount = files.filter((f) => f.status === 'error').length;
+    const successCount = files.filter((f) => f.status === 'done').length;
+    if (errorCount > 0) {
+      toast.warning(`完成：${successCount} 成功，${errorCount} 失败`, {
+        description: '失败的文件可点击「重试」按钮单独重新解析，或前往项目页对 error 状态候选人重试',
+        duration: 8000,
+      });
+    } else {
+      toast.success(`全部完成：${successCount} 个文件解析成功`);
+    }
   }
 
   function updateFileStatus(

@@ -52,22 +52,33 @@ function cleanJSONControlChars(jsonStr: string): string {
   return result;
 }
 
+/** Remove trailing commas before ] or } (common in Claude-generated JSON). */
+function removeTrailingCommas(s: string): string {
+  return s.replace(/,(\s*[}\]])/g, '$1');
+}
+
 /**
  * Extract and robustly parse the first JSON object from an arbitrary string.
- * Falls back to control-char sanitization if the first parse attempt fails.
+ * Applies progressive cleanup on each parse failure.
  */
 export function extractAndParseJSON(text: string): any | null {
   const jsonStr = extractJSON(text);
   if (!jsonStr) return null;
-  try {
-    return JSON.parse(jsonStr);
-  } catch {
-    try {
-      return JSON.parse(cleanJSONControlChars(jsonStr));
-    } catch {
-      return null;
-    }
-  }
+
+  // Attempt 1: direct parse
+  try { return JSON.parse(jsonStr); } catch { /* continue */ }
+
+  // Attempt 2: fix unescaped control chars inside strings
+  const cleaned = cleanJSONControlChars(jsonStr);
+  try { return JSON.parse(cleaned); } catch { /* continue */ }
+
+  // Attempt 3: also remove trailing commas
+  const noTrailing = removeTrailingCommas(cleaned);
+  try { return JSON.parse(noTrailing); } catch { /* continue */ }
+
+  // Attempt 4: strip BOM + both cleanups
+  const stripped = removeTrailingCommas(cleanJSONControlChars(jsonStr.replace(/^\uFEFF/, '')));
+  try { return JSON.parse(stripped); } catch { return null; }
 }
 
 const HTML_ESCAPE_MAP: Record<string, string> = {
