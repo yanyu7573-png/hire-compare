@@ -6,6 +6,10 @@ export function getClaudeClient(): Anthropic {
   if (!client) {
     client = new Anthropic({
       apiKey: process.env.ANTHROPIC_API_KEY!,
+      // 国内版：设置 ANTHROPIC_BASE_URL 指向服务器上的代理地址
+      ...(process.env.ANTHROPIC_BASE_URL
+        ? { baseURL: process.env.ANTHROPIC_BASE_URL }
+        : {}),
     });
   }
   return client;

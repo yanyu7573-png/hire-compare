@@ -1,0 +1,22 @@
+name: 部署国内版
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: SSH 连接服务器并拉取最新代码
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.CHINA_SERVER_IP }}
+          username: ${{ secrets.CHINA_SERVER_USER }}
+          key: ${{ secrets.CHINA_SERVER_SSH_KEY }}
+          script: |
+            cd /home/hirecompare/app
+            git pull origin main
+            BUILD_STANDALONE=true docker compose build --no-cache
+            docker compose up -d
+            docker image prune -f

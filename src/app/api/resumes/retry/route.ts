@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { downloadFile } from '@/lib/storage';
 import { extractTextFromFile } from '@/lib/parsers';
 import { getClaudeClient, claudeWithRetry } from '@/lib/claude/client';
 import { PARSE_RESUME_PROMPT, buildScorePrompt } from '@/lib/claude/prompts';
@@ -76,14 +77,9 @@ export async function POST(request: NextRequest) {
 
     // If still no raw_text, try downloading from storage as last resort
     if (!rawText) {
-      const { data: fileData, error: dlError } = await supabase.storage
-        .from('resumes')
-        .download(candidate.file_url);
-
-      if (!dlError && fileData) {
-        const buffer = Buffer.from(await fileData.arrayBuffer());
+      const buffer = await downloadFile(candidate.file_url);
+      if (buffer) {
         rawText = await extractTextFromFile(buffer, candidate.file_type);
-
         if (rawText && rawText.trim().length >= 10) {
           await supabase
             .from('candidates')
