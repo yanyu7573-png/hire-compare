@@ -1,9 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -18,32 +17,14 @@ export default function ResetPasswordPage() {
   const [success, setSuccess] = useState(false);
   const [tokenValid, setTokenValid] = useState<boolean | null>(null);
   const router = useRouter();
-  const supabase = createClient();
+  const searchParams = useSearchParams();
 
-  // Supabase will auto-detect the recovery token from URL hash
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event) => {
-        if (event === 'PASSWORD_RECOVERY') {
-          setTokenValid(true);
-        }
-      }
-    );
-
-    // Check if user already has a session (token already exchanged)
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) {
-        setTokenValid(true);
-      } else {
-        // Give a short window for the auth state change to fire
-        setTimeout(() => {
-          setTokenValid((prev) => (prev === null ? false : prev));
-        }, 2000);
-      }
-    });
-
-    return () => subscription.unsubscribe();
-  }, [supabase]);
+    // Validate token presence from URL
+    const token = searchParams.get('token');
+    const email = searchParams.get('email');
+    setTokenValid(Boolean(token && email));
+  }, [searchParams]);
 
   async function handleReset(e: React.FormEvent) {
     e.preventDefault();
@@ -60,10 +41,18 @@ export default function ResetPasswordPage() {
 
     setLoading(true);
 
-    const { error } = await supabase.auth.updateUser({ password });
+    const token = searchParams.get('token');
+    const email = searchParams.get('email');
 
-    if (error) {
-      toast.error('重置失败', { description: error.message });
+    const res = await fetch('/api/auth/confirm-reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, email, password }),
+    });
+
+    if (!res.ok) {
+      const data = await res.json();
+      toast.error('重置失败', { description: data.error });
       setLoading(false);
       return;
     }
@@ -71,7 +60,7 @@ export default function ResetPasswordPage() {
     setSuccess(true);
     setLoading(false);
     toast.success('密码重置成功');
-    setTimeout(() => router.push('/projects'), 2000);
+    setTimeout(() => router.push('/login'), 2000);
   }
 
   return (
@@ -144,9 +133,7 @@ export default function ResetPasswordPage() {
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-green-50 mx-auto">
               <CheckCircle className="h-7 w-7 text-green-500" />
             </div>
-            <p className="text-sm text-gray-500">
-              密码已重置成功，正在跳转到项目页面...
-            </p>
+            <p className="text-sm text-gray-500">密码已重置成功，正在跳转到登录页面...</p>
           </div>
         )}
       </div>

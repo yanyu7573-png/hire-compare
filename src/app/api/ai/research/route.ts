@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createAdminClient } from '@/lib/supabase/admin';
-import { getClaudeClient } from '@/lib/claude/client';
+import { db } from '@/lib/db';
+import { ai, MODELS } from '@/lib/ai/client';
 import { RESEARCH_PROMPT } from '@/lib/claude/prompts';
 import { requireAuth, requirePlanFeature } from '@/lib/api-auth';
 import { extractAndParseJSON } from '@/lib/utils';
@@ -17,18 +17,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '缺少candidateId' }, { status: 400 });
     }
 
-    const supabase = createAdminClient();
-    const { data: candidate } = await supabase
-      .from('candidates')
-      .select('*, projects!inner(user_id)')
-      .eq('id', candidateId)
-      .single();
+    const candidate = await db.candidate.findUnique({
+      where: { id: candidateId },
+      include: { project: { select: { user_id: true } } },
+    });
 
     if (!candidate) {
       return NextResponse.json({ error: '候选人不存在' }, { status: 404 });
     }
 
-    if ((candidate as any).projects.user_id !== user!.id) {
+    if (candidate.project.user_id !== user!.id) {
       return NextResponse.json({ error: '无权操作' }, { status: 403 });
     }
 
@@ -37,12 +35,10 @@ export async function POST(request: NextRequest) {
     const company = parsed?.experience?.[0]?.company || '';
     const title = parsed?.experience?.[0]?.title || '';
 
-    // Use Claude to generate a research summary based on candidate info
-    const claude = getClaudeClient();
     const searchContext = `候选人: ${name}, 当前/最近职位: ${title} @ ${company}, 技能: ${(parsed?.skills || []).slice(0, 5).join(', ')}`;
 
-    const message = await claude.messages.create({
-      model: 'claude-sonnet-4-5-20250929',
+    const response = await ai.chat.completions.create({
+      model: MODELS.primary,
       max_tokens: 2048,
       messages: [
         {
@@ -52,7 +48,7 @@ export async function POST(request: NextRequest) {
       ],
     });
 
-    const responseText = message.content[0].type === 'text' ? message.content[0].text : '';
+    const responseText = response.choices[0]?.message?.content || '';
     const researchData = extractAndParseJSON(responseText);
     if (!researchData) {
       throw new Error('调研结果解析失败');
@@ -63,10 +59,10 @@ export async function POST(request: NextRequest) {
       researched_at: new Date().toISOString(),
     };
 
-    await supabase
-      .from('candidates')
-      .update({ research_data: research })
-      .eq('id', candidateId);
+    await db.candidate.update({
+      where: { id: candidateId },
+      data: { research_data: research },
+    });
 
     return NextResponse.json({ research });
   } catch (error: any) {

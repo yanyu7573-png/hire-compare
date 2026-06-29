@@ -3,7 +3,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -42,26 +41,16 @@ export default function ComparePage() {
   const [scoreProgress, setScoreProgress] = useState<{ current: number; total: number } | null>(null);
   const [snapshots, setSnapshots] = useState<Comparison[]>([]);
   const [savingSnapshot, setSavingSnapshot] = useState(false);
-  const supabase = createClient();
   const { setPageContext, setOnAction } = useChatContext();
   const { canExport } = usePlanCheck();
 
   const loadData = useCallback(async () => {
     const [projectRes, candidatesRes, snapshotsRes] = await Promise.all([
-      supabase.from('projects').select('*').eq('id', projectId).single(),
-      supabase
-        .from('candidates')
-        .select('*')
-        .eq('project_id', projectId)
-        .eq('status', 'ready')
-        .order('created_at'),
-      supabase
-        .from('comparisons')
-        .select('*')
-        .eq('project_id', projectId)
-        .order('created_at', { ascending: false }),
+      fetch(`/api/projects/${projectId}`).then((r) => r.json()),
+      fetch(`/api/candidates?projectId=${projectId}`).then((r) => r.json()),
+      fetch(`/api/comparisons?projectId=${projectId}`).then((r) => r.json()),
     ]);
-    const proj = projectRes.data as Project | null;
+    const proj = projectRes.project as Project | null;
     setProject(proj);
     if (proj?.dimensions) {
       setDimensions(proj.dimensions);
@@ -69,10 +58,12 @@ export default function ComparePage() {
     if (proj?.dimension_weights) {
       setWeights(proj.dimension_weights as DimensionWeights);
     }
-    setCandidates((candidatesRes.data as Candidate[]) || []);
-    setSnapshots((snapshotsRes.data as Comparison[]) || []);
+    // Filter ready candidates client-side
+    const allCandidates = (candidatesRes.candidates as Candidate[]) || [];
+    setCandidates(allCandidates.filter((c) => c.status === 'ready'));
+    setSnapshots((snapshotsRes.comparisons as Comparison[]) || []);
     setLoading(false);
-  }, [projectId, supabase]);
+  }, [projectId]);
 
   useEffect(() => {
     loadData();
@@ -121,12 +112,12 @@ export default function ComparePage() {
   }, [setOnAction]);
 
   async function saveWeights() {
-    const { error } = await supabase
-      .from('projects')
-      .update({ dimensions, dimension_weights: weights })
-      .eq('id', projectId);
-
-    if (error) {
+    const res = await fetch(`/api/projects/${projectId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dimensions, dimension_weights: weights }),
+    });
+    if (!res.ok) {
       toast.error('保存权重失败');
     } else {
       toast.success('权重已保存');
@@ -156,24 +147,28 @@ export default function ComparePage() {
 
       const name = `对比快照 ${new Date().toLocaleString('zh-CN')}`;
 
-      const { error } = await supabase.from('comparisons').insert({
-        project_id: projectId,
-        name,
-        candidate_ids: scored.map((c) => c.id),
-        weights_snapshot: weights,
-        results_snapshot: results,
+      const saveRes = await fetch('/api/comparisons', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          project_id: projectId,
+          name,
+          candidate_ids: scored.map((c) => c.id),
+          weights_snapshot: weights,
+          results_snapshot: results,
+        }),
       });
 
-      if (error) throw error;
+      if (!saveRes.ok) {
+        const err = await saveRes.json();
+        throw new Error(err.error || '保存失败');
+      }
 
       toast.success('快照已保存');
       // Reload snapshots
-      const { data } = await supabase
-        .from('comparisons')
-        .select('*')
-        .eq('project_id', projectId)
-        .order('created_at', { ascending: false });
-      setSnapshots((data as Comparison[]) || []);
+      const listRes = await fetch(`/api/comparisons?projectId=${projectId}`);
+      const listData = await listRes.json();
+      setSnapshots((listData.comparisons as Comparison[]) || []);
     } catch (err: any) {
       toast.error('保存快照失败: ' + (err?.message || ''));
     } finally {

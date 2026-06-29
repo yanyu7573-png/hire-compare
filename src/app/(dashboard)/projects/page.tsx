@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -12,25 +11,22 @@ import { formatDistanceToNow } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
 
 interface ProjectWithCount extends Project {
-  candidates: { count: number }[];
+  _count?: { candidates: number };
 }
 
 export default function ProjectsPage() {
   const [projects, setProjects] = useState<ProjectWithCount[]>([]);
   const [loading, setLoading] = useState(true);
-  const supabase = createClient();
 
   useEffect(() => {
-    async function loadProjects() {
-      const { data } = await supabase
-        .from('projects')
-        .select('*, candidates(count)')
-        .order('created_at', { ascending: false });
-      setProjects((data as ProjectWithCount[]) || []);
-      setLoading(false);
-    }
-    loadProjects();
-  }, [supabase]);
+    fetch('/api/projects')
+      .then((r) => r.json())
+      .then((data) => {
+        setProjects(data.projects || []);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, []);
 
   if (loading) {
     return (
@@ -94,7 +90,7 @@ export default function ProjectsPage() {
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           {projects.map((project) => {
-            const candidateCount = project.candidates?.[0]?.count ?? 0;
+            const candidateCount = project._count?.candidates ?? 0;
             return (
               <Link key={project.id} href={`/projects/${project.id}`}>
                 <Card className="hover:shadow-md hover:shadow-blue-100/60 hover:border-blue-200 transition-all cursor-pointer h-full">

@@ -1,25 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
-import { createWechatNativeOrder } from '@/lib/wechatpay';
-import { createAlipayPrecreateOrder } from '@/lib/alipay';
+import { auth } from '@/lib/auth';
+import { db } from '@/lib/db';
+import { createNativeOrder } from '@/lib/payjs';
 import { PLAN_LIMITS, QUOTA_PACKS } from '@/lib/constants';
 import type { PlanTier } from '@/types';
 import crypto from 'crypto';
 
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) {
+    const session = await auth();
+    if (!session?.user?.id) {
       return NextResponse.json({ error: '请先登录' }, { status: 401 });
     }
 
     const payload = await request.json();
     const orderType = payload.type as 'plan' | 'quota';
 
-    let totalFen: number;       // 微信支付单位：分
-    let totalYuan: string;      // 支付宝单位：元（字符串）
+    let totalFen: number;
     let subject: string;
     let orderData: {
       order_type: string;
@@ -35,66 +32,51 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: '无效的额度包' }, { status: 400 });
       }
       totalFen = pack.price * 100;
-      totalYuan = pack.price.toFixed(2);
       subject = `HireCompare 额度包 - ${pack.amount}个额度`;
       orderData = { order_type: 'quota', plan_tier: null, months: 0, quota_amount: pack.amount };
     } else {
       const tier = payload.tier as PlanTier;
       const months = payload.months ?? 1;
-
       if (!tier || tier === 'free' || !PLAN_LIMITS[tier]) {
         return NextResponse.json({ error: '无效的套餐类型' }, { status: 400 });
       }
       if (months < 1 || months > 12 || !Number.isInteger(months)) {
         return NextResponse.json({ error: '购买月数无效' }, { status: 400 });
       }
-
-      const priceYuan = PLAN_LIMITS[tier].price_monthly * months;
-      totalFen = priceYuan * 100;
-      totalYuan = priceYuan.toFixed(2);
+      totalFen = PLAN_LIMITS[tier].price_monthly * months * 100;
       subject = `HireCompare ${PLAN_LIMITS[tier].label} - ${months}个月`;
       orderData = { order_type: 'plan', plan_tier: tier, months, quota_amount: null };
     }
 
-    const baseOrderNo = `HC${Date.now()}${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
-    const wechatOrderNo = `${baseOrderNo}W`;
-    const alipayOrderNo = `${baseOrderNo}A`;
+    const outTradeNo = `HC${Date.now()}${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
     const appUrl = process.env.NEXT_PUBLIC_APP_URL!;
+    const notifyUrl = `${appUrl}/api/webhooks/payjs`;
 
-    // 并行创建微信 + 支付宝订单
+    // PayJS 同时返回微信和支付宝二维码
     const [wechatResult, alipayResult] = await Promise.all([
-      createWechatNativeOrder({
-        description: subject,
-        outTradeNo: wechatOrderNo,
-        totalFee: totalFen,
-        notifyUrl: `${appUrl}/api/webhooks/wechatpay`,
-      }),
-      createAlipayPrecreateOrder({
-        subject,
-        outTradeNo: alipayOrderNo,
-        totalAmount: totalYuan,
-        notifyUrl: `${appUrl}/api/webhooks/alipay`,
-      }),
+      createNativeOrder({ body: subject, outTradeNo: `${outTradeNo}W`, totalFee: totalFen, type: 'wechat', notifyUrl }),
+      createNativeOrder({ body: subject, outTradeNo: `${outTradeNo}A`, totalFee: totalFen, type: 'alipay', notifyUrl }),
     ]);
 
-    // 写入数据库
-    const admin = createAdminClient();
-    const base = { user_id: user.id, ...orderData, total_fee: totalFen, status: 'pending' };
+    const base = {
+      user_id: session.user.id,
+      ...orderData,
+      total_fee: totalFen,
+      status: 'pending',
+      pay_type: 'payjs',
+    };
 
-    const { error: insertError } = await admin.from('orders').insert([
-      { ...base, out_trade_no: wechatOrderNo, pay_type: 'wechat' },
-      { ...base, out_trade_no: alipayOrderNo, pay_type: 'alipay' },
-    ]);
-
-    if (insertError) {
-      console.error('Insert orders error:', insertError);
-      return NextResponse.json({ error: '创建订单失败' }, { status: 500 });
-    }
+    await db.order.createMany({
+      data: [
+        { ...base, out_trade_no: `${outTradeNo}W`, payjs_order_id: wechatResult.payjs_order_id },
+        { ...base, out_trade_no: `${outTradeNo}A`, payjs_order_id: alipayResult.payjs_order_id },
+      ],
+    });
 
     return NextResponse.json({
-      orderId: baseOrderNo,
-      wechat_qrcode: wechatResult.codeUrl,
-      alipay_qrcode: alipayResult.qrCode,
+      orderId: outTradeNo,
+      wechat_qrcode: wechatResult.qrcode,
+      alipay_qrcode: alipayResult.qrcode,
     });
   } catch (err: any) {
     console.error('Payment create error:', err);

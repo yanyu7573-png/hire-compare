@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getClaudeClient } from '@/lib/claude/client';
+import { ai, MODELS } from '@/lib/ai/client';
 import { ENHANCE_JD_PROMPT } from '@/lib/claude/prompts';
 import { requireAuth, requirePlanFeature } from '@/lib/api-auth';
 import { extractAndParseJSON } from '@/lib/utils';
@@ -16,30 +16,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '请输入职位描述' }, { status: 400 });
     }
 
-    const claude = getClaudeClient();
-
-    const message = await claude.messages.create({
-      model: 'claude-sonnet-4-5-20250929',
+    const response = await ai.chat.completions.create({
+      model: MODELS.search,
+      // @ts-expect-error DashScope 扩展参数
+      enable_search: true,
       max_tokens: 4096,
       temperature: 0,
-      tools: [
-        {
-          type: 'web_search_20250305' as any,
-          name: 'web_search',
-        },
-      ],
       messages: [
         { role: 'user', content: ENHANCE_JD_PROMPT + jd_text },
       ],
     });
 
-    // Extract text from response (may have multiple content blocks due to web_search)
-    let responseText = '';
-    for (const block of message.content) {
-      if (block.type === 'text') {
-        responseText += block.text;
-      }
-    }
+    const responseText = response.choices[0]?.message?.content || '';
 
     const result = extractAndParseJSON(responseText);
     if (!result) {
@@ -56,7 +44,6 @@ export async function POST(request: NextRequest) {
         for (const key of keys) {
           weights[key] = Math.round(weights[key] * factor);
         }
-        // Fix rounding errors
         const newSum = keys.reduce((a: number, k: string) => a + Number(weights[k]), 0);
         if (newSum !== 100) {
           weights[keys[0]] += 100 - newSum;

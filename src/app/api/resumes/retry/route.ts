@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { db } from '@/lib/db';
 import { downloadFile } from '@/lib/storage';
 import { extractTextFromFile } from '@/lib/parsers';
-import { getClaudeClient, claudeWithRetry } from '@/lib/claude/client';
+import { ai, MODELS } from '@/lib/ai/client';
 import { PARSE_RESUME_PROMPT, buildScorePrompt } from '@/lib/claude/prompts';
 import { requireAuth } from '@/lib/api-auth';
 import { extractAndParseJSON } from '@/lib/utils';
@@ -34,115 +34,98 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '缺少 candidateId' }, { status: 400 });
     }
 
-    const supabase = createAdminClient();
-
-    // Fetch candidate and verify ownership
-    const { data: candidate } = await supabase
-      .from('candidates')
-      .select('*, projects!inner(user_id, job_description, dimensions)')
-      .eq('id', candidateId)
-      .single();
+    const candidate = await db.candidate.findUnique({
+      where: { id: candidateId },
+      include: { project: { select: { user_id: true, job_description: true, dimensions: true } } },
+    });
 
     if (!candidate) {
       return NextResponse.json({ error: '候选人不存在' }, { status: 404 });
     }
 
-    if ((candidate as any).projects.user_id !== user!.id) {
+    if (candidate.project.user_id !== user!.id) {
       return NextResponse.json({ error: '无权操作' }, { status: 403 });
     }
 
-    // Reset status
-    await supabase
-      .from('candidates')
-      .update({ status: 'parsing', error_message: null })
-      .eq('id', candidateId);
+    await db.candidate.update({
+      where: { id: candidateId },
+      data: { status: 'parsing', error_message: null },
+    });
 
     let rawText = candidate.raw_text;
 
-    // If a file was uploaded directly (from upload page retry), extract text from it
     if (!rawText && uploadedFile) {
       const buffer = Buffer.from(await uploadedFile.arrayBuffer());
-      const fileType = uploadedFile.type && uploadedFile.type !== 'application/octet-stream'
-        ? uploadedFile.type
-        : uploadedFile.name;
+      const fileType =
+        uploadedFile.type && uploadedFile.type !== 'application/octet-stream'
+          ? uploadedFile.type
+          : uploadedFile.name;
       rawText = await extractTextFromFile(buffer, fileType);
 
       if (rawText && rawText.trim().length >= 10) {
-        await supabase
-          .from('candidates')
-          .update({ raw_text: rawText })
-          .eq('id', candidateId);
+        await db.candidate.update({ where: { id: candidateId }, data: { raw_text: rawText } });
       }
     }
 
-    // If still no raw_text, try downloading from storage as last resort
     if (!rawText) {
       const buffer = await downloadFile(candidate.file_url);
       if (buffer) {
         rawText = await extractTextFromFile(buffer, candidate.file_type);
         if (rawText && rawText.trim().length >= 10) {
-          await supabase
-            .from('candidates')
-            .update({ raw_text: rawText })
-            .eq('id', candidateId);
+          await db.candidate.update({ where: { id: candidateId }, data: { raw_text: rawText } });
         }
       }
     }
 
     if (!rawText || rawText.trim().length < 10) {
-      await supabase
-        .from('candidates')
-        .update({ status: 'error', error_message: '无法获取文件内容，请重新上传' })
-        .eq('id', candidateId);
+      await db.candidate.update({
+        where: { id: candidateId },
+        data: { status: 'error', error_message: '无法获取文件内容，请重新上传' },
+      });
       return NextResponse.json({ error: '无法获取文件内容，请重新上传' }, { status: 500 });
     }
 
-    // Parse with Claude
-    const claude = getClaudeClient();
-    const message = await claudeWithRetry(() => claude.messages.create({
-      model: 'claude-sonnet-4-5-20250929',
+    const parseResponse = await ai.chat.completions.create({
+      model: MODELS.primary,
       max_tokens: 1500,
       temperature: 0,
       messages: [{ role: 'user', content: PARSE_RESUME_PROMPT + rawText }],
-    }));
+    });
 
-    const responseText = message.content[0].type === 'text' ? message.content[0].text : '';
+    const responseText = parseResponse.choices[0]?.message?.content || '';
     const parsedData = extractAndParseJSON(responseText);
     if (!parsedData) {
-      await supabase
-        .from('candidates')
-        .update({ status: 'error', error_message: 'AI解析返回格式异常' })
-        .eq('id', candidateId);
+      await db.candidate.update({
+        where: { id: candidateId },
+        data: { status: 'error', error_message: 'AI解析返回格式异常' },
+      });
       return NextResponse.json({ error: 'AI解析返回格式异常' }, { status: 500 });
     }
 
-    // Score if JD exists
-    const project = (candidate as any).projects;
+    const project = candidate.project;
     let aiScores = null;
     let aiScoreReasons = null;
     let aiSummary = null;
     let highlights: string[] = [];
 
     if (project.job_description) {
-      await supabase
-        .from('candidates')
-        .update({ status: 'scoring' })
-        .eq('id', candidateId);
+      await db.candidate.update({ where: { id: candidateId }, data: { status: 'scoring' } });
 
-      const dimensions = project.dimensions || DEFAULT_DIMENSIONS;
-      const scoreMessage = await claudeWithRetry(() => claude.messages.create({
-        model: 'claude-sonnet-4-5-20250929',
+      const dimensions = (project.dimensions as any) || DEFAULT_DIMENSIONS;
+      const scoreResponse = await ai.chat.completions.create({
+        model: MODELS.primary,
         max_tokens: 1500,
         temperature: 0,
         messages: [
           {
             role: 'user',
-            content: buildScorePrompt(project.job_description, dimensions) + JSON.stringify(parsedData),
+            content:
+              buildScorePrompt(project.job_description, dimensions) + JSON.stringify(parsedData),
           },
         ],
-      }));
+      });
 
-      const scoreText = scoreMessage.content[0].type === 'text' ? scoreMessage.content[0].text : '';
+      const scoreText = scoreResponse.choices[0]?.message?.content || '';
       const scoreData = extractAndParseJSON(scoreText);
       if (scoreData) {
         aiScores = scoreData.scores;
@@ -152,9 +135,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    await supabase
-      .from('candidates')
-      .update({
+    await db.candidate.update({
+      where: { id: candidateId },
+      data: {
         parsed_data: parsedData,
         ai_scores: aiScores,
         ai_score_reasons: aiScoreReasons,
@@ -162,24 +145,20 @@ export async function POST(request: NextRequest) {
         highlights,
         status: 'ready',
         error_message: null,
-      })
-      .eq('id', candidateId);
+      },
+    });
 
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error('Resume retry error:', error);
     if (candidateId) {
       try {
-        const supabase = createAdminClient();
-        await supabase
-          .from('candidates')
-          .update({ status: 'error', error_message: error.message || '重试失败' })
-          .eq('id', candidateId);
+        await db.candidate.update({
+          where: { id: candidateId },
+          data: { status: 'error', error_message: error.message || '重试失败' },
+        });
       } catch {}
     }
-    return NextResponse.json(
-      { error: error.message || '重试失败' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: error.message || '重试失败' }, { status: 500 });
   }
 }

@@ -48,52 +48,63 @@ export default function BillingPage() {
   const [paymentInfo, setPaymentInfo] = useState<PaymentInfo | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [months, setMonths] = useState(1);
-  const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [pollStatus, setPollStatus] = useState<'idle' | 'checking' | 'timeout'>('idle');
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const stopPolling = useCallback(() => {
-    if (pollingRef.current) {
-      clearInterval(pollingRef.current);
-      pollingRef.current = null;
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
     }
   }, []);
 
-  // Poll payment status (max 10 minutes)
+  // Poll payment status with exponential backoff (2s → 10s, max 10 minutes)
   useEffect(() => {
     if (!dialogOpen || !paymentInfo) {
       stopPolling();
+      setPollStatus('idle');
       return;
     }
 
     const startTime = Date.now();
-    const MAX_POLL_MS = 10 * 60 * 1000; // 10 minutes
+    const MAX_POLL_MS = 10 * 60 * 1000;
+    let interval = 2000;
+    const orderId = paymentInfo.orderId;
 
-    pollingRef.current = setInterval(async () => {
+    async function poll() {
       if (Date.now() - startTime > MAX_POLL_MS) {
-        stopPolling();
+        setPollStatus('timeout');
         setDialogOpen(false);
         setPaymentInfo(null);
         toast.error('支付超时，请重新下单');
         return;
       }
+      setPollStatus('checking');
       try {
         const res = await fetch('/api/payment/status', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ orderId: paymentInfo.orderId }),
+          body: JSON.stringify({ orderId }),
         });
         const data = await res.json();
         if (data.status === 'paid') {
           stopPolling();
+          setPollStatus('idle');
           setDialogOpen(false);
           setPaymentInfo(null);
           toast.success('支付成功！');
           router.refresh();
+          return;
         }
       } catch {
-        // Network error — silently continue polling
+        // Network error — continue polling
       }
-    }, 3000);
+      // Exponential backoff: 2s → 4s → ... → 10s max
+      interval = Math.min(interval * 1.3, 10000);
+      timeoutRef.current = setTimeout(poll, interval);
+    }
 
+    timeoutRef.current = setTimeout(poll, interval);
     return stopPolling;
   }, [dialogOpen, paymentInfo, stopPolling]);
 
@@ -366,9 +377,9 @@ export default function BillingPage() {
                   <p className="text-sm text-gray-500 mt-3">请使用支付宝扫码支付</p>
                 </div>
               </TabsContent>
-              <div className="flex items-center justify-center gap-2 text-sm text-gray-400">
+              <div className="flex items-center justify-center gap-2 text-sm text-gray-400 mt-2">
                 <Loader2 className="h-3 w-3 animate-spin" />
-                等待支付中...
+                {pollStatus === 'checking' ? '正在确认支付...' : '等待扫码支付...'}
               </div>
             </Tabs>
           )}

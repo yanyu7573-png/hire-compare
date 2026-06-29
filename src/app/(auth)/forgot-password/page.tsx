@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,23 +13,29 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
-  const supabase = createClient();
 
   async function handleReset(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
 
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
-    });
+    try {
+      const res = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
 
-    if (error) {
-      toast.error('发送失败', { description: error.message });
-      setLoading(false);
-      return;
+      if (!res.ok) {
+        const data = await res.json();
+        toast.error('发送失败', { description: data.error });
+        setLoading(false);
+        return;
+      }
+
+      setSent(true);
+    } catch {
+      toast.error('网络错误，请稍后重试');
     }
-
-    setSent(true);
     setLoading(false);
   }
 
@@ -83,10 +88,7 @@ export default function ForgotPasswordPage() {
               我们已向 <span className="font-medium text-gray-900">{email}</span> 发送了重置链接，请查收邮件。
             </p>
             <Link href="/login" className="block">
-              <Button
-                variant="outline"
-                className="w-full h-11 rounded-xl font-medium"
-              >
+              <Button variant="outline" className="w-full h-11 rounded-xl font-medium">
                 返回登录
               </Button>
             </Link>

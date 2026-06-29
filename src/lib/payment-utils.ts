@@ -1,46 +1,48 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { db } from '@/lib/db';
 
 /**
  * 订单支付成功后，更新订单状态并激活用户套餐/额度
  * 微信和支付宝回调共用此逻辑
  */
-export async function activateOrder(supabase: SupabaseClient, order: any) {
+export async function activateOrder(order: any) {
   const now = new Date();
 
   // 标记当前订单为已支付
-  await supabase
-    .from('orders')
-    .update({ status: 'paid', paid_at: now.toISOString() })
-    .eq('id', order.id);
+  await db.order.update({
+    where: { id: order.id },
+    data: { status: 'paid', paid_at: now },
+  });
 
   // 取消同一笔购买的另一种支付方式订单（W/A 互为兄弟单）
   const baseNo = order.out_trade_no.slice(0, -1);
   const siblingPostfix = order.out_trade_no.endsWith('W') ? 'A' : 'W';
-  await supabase
-    .from('orders')
-    .update({ status: 'expired' })
-    .eq('out_trade_no', `${baseNo}${siblingPostfix}`)
-    .eq('status', 'pending');
+  await db.order.updateMany({
+    where: {
+      out_trade_no: `${baseNo}${siblingPostfix}`,
+      status: 'pending',
+    },
+    data: { status: 'expired' },
+  });
 
   if (order.order_type === 'quota') {
     // 额度包：累加 bonus_quota
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('bonus_quota')
-      .eq('id', order.user_id)
-      .single();
+    const profile = await db.user.findUnique({
+      where: { id: order.user_id },
+      select: { bonus_quota: true },
+    });
 
-    await supabase
-      .from('profiles')
-      .update({ bonus_quota: (profile?.bonus_quota ?? 0) + (order.quota_amount || 0) })
-      .eq('id', order.user_id);
+    await db.user.update({
+      where: { id: order.user_id },
+      data: {
+        bonus_quota: (profile?.bonus_quota ?? 0) + (order.quota_amount || 0),
+      },
+    });
   } else {
     // 套餐订阅：更新套餐等级和到期时间
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('plan_tier, plan_expires_at')
-      .eq('id', order.user_id)
-      .single();
+    const profile = await db.user.findUnique({
+      where: { id: order.user_id },
+      select: { plan_tier: true, plan_expires_at: true },
+    });
 
     // 如果当前套餐未过期，从到期日往后延；否则从今天算
     let baseDate = now;
@@ -55,14 +57,14 @@ export async function activateOrder(supabase: SupabaseClient, order: any) {
     const nextResetAt = new Date(now);
     nextResetAt.setDate(nextResetAt.getDate() + 7);
 
-    await supabase
-      .from('profiles')
-      .update({
+    await db.user.update({
+      where: { id: order.user_id },
+      data: {
         plan_tier: order.plan_tier,
-        plan_expires_at: newExpiry.toISOString(),
+        plan_expires_at: newExpiry,
         quota_used: 0,
-        quota_reset_at: nextResetAt.toISOString(),
-      })
-      .eq('id', order.user_id);
+        quota_reset_at: nextResetAt,
+      },
+    });
   }
 }

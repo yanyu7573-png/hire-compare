@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -39,28 +38,27 @@ export default function CandidateDetailPage() {
   const [loading, setLoading] = useState(true);
   const [researching, setResearching] = useState(false);
   const [allCandidateIds, setAllCandidateIds] = useState<string[]>([]);
-  const supabase = createClient();
   const { setPageContext } = useChatContext();
   const { canUseResearch } = usePlanCheck();
 
   useEffect(() => {
     async function load() {
-      const [{ data: candidateData }, { data: projectData }, { data: siblingsData }] = await Promise.all([
-        supabase.from('candidates').select('*').eq('id', candidateId).eq('project_id', projectId).single(),
-        supabase.from('projects').select('dimensions').eq('id', projectId).single(),
-        supabase.from('candidates').select('id').eq('project_id', projectId).order('created_at'),
+      const [candidateRes, projectRes, siblingsRes] = await Promise.all([
+        fetch(`/api/candidates/${candidateId}`).then((r) => r.json()),
+        fetch(`/api/projects/${projectId}`).then((r) => r.json()),
+        fetch(`/api/candidates?projectId=${projectId}`).then((r) => r.json()),
       ]);
-      setCandidate(candidateData as Candidate | null);
-      if (projectData?.dimensions) {
-        setDimensions(projectData.dimensions);
+      setCandidate(candidateRes.candidate as Candidate | null);
+      if (projectRes.project?.dimensions) {
+        setDimensions(projectRes.project.dimensions);
       }
-      if (siblingsData) {
-        setAllCandidateIds(siblingsData.map((s: any) => s.id));
+      if (siblingsRes.candidates) {
+        setAllCandidateIds(siblingsRes.candidates.map((s: any) => s.id));
       }
       setLoading(false);
     }
     load();
-  }, [candidateId, projectId, supabase]);
+  }, [candidateId, projectId]);
 
   // Push page context for AI chat
   useEffect(() => {

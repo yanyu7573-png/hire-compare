@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createAdminClient } from '@/lib/supabase/admin';
-
-export const maxDuration = 300;
-import { getClaudeClient, claudeWithRetry } from '@/lib/claude/client';
+import { db } from '@/lib/db';
+import { ai, MODELS } from '@/lib/ai/client';
 import { buildScorePrompt } from '@/lib/claude/prompts';
 import { DEFAULT_DIMENSIONS } from '@/lib/constants';
 import { requireAuth } from '@/lib/api-auth';
 import { extractAndParseJSON } from '@/lib/utils';
 
+export const maxDuration = 300;
+
 export async function POST(request: NextRequest) {
   try {
-    const { error: authError } = await requireAuth();
+    const { user, error: authError } = await requireAuth();
     if (authError) return authError;
 
     const { candidateIds, projectId } = await request.json();
@@ -19,64 +19,72 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '缺少参数' }, { status: 400 });
     }
 
-    const supabase = createAdminClient();
-    const { data: project } = await supabase
-      .from('projects')
-      .select('job_description, dimensions')
-      .eq('id', projectId)
-      .single();
+    const project = await db.project.findUnique({
+      where: { id: projectId },
+      select: { job_description: true, dimensions: true, user_id: true },
+    });
 
-    if (!project?.job_description) {
+    if (!project) {
+      return NextResponse.json({ error: '项目不存在' }, { status: 404 });
+    }
+    if (project.user_id !== user!.id) {
+      return NextResponse.json({ error: '无权操作' }, { status: 403 });
+    }
+    if (!project.job_description) {
       return NextResponse.json({ error: '请先添加职位描述' }, { status: 400 });
     }
 
-    const dimensions = project.dimensions || DEFAULT_DIMENSIONS;
+    const dimensions = (project.dimensions as any) || DEFAULT_DIMENSIONS;
 
-    const { data: candidates } = await supabase
-      .from('candidates')
-      .select('*')
-      .in('id', candidateIds);
+    // Only score candidates that actually belong to this project
+    const candidates = await db.candidate.findMany({
+      where: { id: { in: candidateIds }, project_id: projectId },
+    });
 
     if (!candidates?.length) {
       return NextResponse.json({ message: '没有找到候选人' });
     }
 
-    const claude = getClaudeClient();
     const results = [];
 
     for (const candidate of candidates) {
       try {
-        await supabase.from('candidates').update({ status: 'scoring' }).eq('id', candidate.id);
+        await db.candidate.update({ where: { id: candidate.id }, data: { status: 'scoring' } });
 
-        const message = await claudeWithRetry(() => claude.messages.create({
-          model: 'claude-sonnet-4-5-20250929',
+        const response = await ai.chat.completions.create({
+          model: MODELS.primary,
           max_tokens: 1500,
           temperature: 0,
           messages: [
             {
               role: 'user',
-              content: buildScorePrompt(project.job_description, dimensions) + JSON.stringify(candidate.parsed_data),
+              content:
+                buildScorePrompt(project.job_description, dimensions) +
+                JSON.stringify(candidate.parsed_data),
             },
           ],
-        }));
+        });
 
-        const text = message.content[0].type === 'text' ? message.content[0].text : '';
+        const text = response.choices[0]?.message?.content || '';
         const scoreData = extractAndParseJSON(text);
         if (scoreData) {
-          await supabase.from('candidates').update({
-            ai_scores: scoreData.scores,
-            ai_score_reasons: scoreData.reasons,
-            ai_summary: scoreData.summary,
-            highlights: scoreData.highlights || [],
-            status: 'ready',
-          }).eq('id', candidate.id);
+          await db.candidate.update({
+            where: { id: candidate.id },
+            data: {
+              ai_scores: scoreData.scores,
+              ai_score_reasons: scoreData.reasons,
+              ai_summary: scoreData.summary,
+              highlights: scoreData.highlights || [],
+              status: 'ready',
+            },
+          });
           results.push({ id: candidate.id, success: true });
         }
       } catch (err: any) {
-        await supabase.from('candidates').update({
-          status: 'error',
-          error_message: err.message,
-        }).eq('id', candidate.id);
+        await db.candidate.update({
+          where: { id: candidate.id },
+          data: { status: 'error', error_message: err.message },
+        });
         results.push({ id: candidate.id, success: false, error: err.message });
       }
     }

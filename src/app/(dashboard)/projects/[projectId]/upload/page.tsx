@@ -4,7 +4,6 @@ import { useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useDropzone } from 'react-dropzone';
-import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
@@ -25,7 +24,6 @@ export default function UploadPage() {
   const [files, setFiles] = useState<UploadFile[]>([]);
   const [processing, setProcessing] = useState(false);
   const router = useRouter();
-  const supabase = createClient();
   const { remaining, maxQuota, usedCount, canUploadMore, consumeQuota, loading: planLoading } = usePlanCheck();
 
   const onDrop = useCallback((acceptedFiles: File[]) => {
@@ -56,12 +54,6 @@ export default function UploadPage() {
       return;
     }
     setProcessing(true);
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      toast.error('请先登录');
-      setProcessing(false);
-      return;
-    }
 
     for (let i = 0; i < files.length; i++) {
       if (files[i].status !== 'pending') continue;
@@ -69,33 +61,28 @@ export default function UploadPage() {
       updateFileStatus(i, 'uploading', 20);
       const file = files[i].file;
 
-      // Try Storage upload (non-blocking if it fails)
-      let filePath = `${user.id}/${projectId}/${Date.now()}_${file.name}`;
-      try {
-        await supabase.storage.from('resumes').upload(filePath, file);
-      } catch {
-        // Storage upload is optional, continue with parsing
-      }
-
       updateFileStatus(i, 'uploading', 40);
 
-      // Create candidate record
-      const { data: candidate, error: insertError } = await supabase
-        .from('candidates')
-        .insert({
+      // Create candidate record via API
+      const createRes = await fetch('/api/candidates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           project_id: projectId,
           file_name: file.name,
-          file_url: filePath,
+          file_url: '',
           file_type: file.type || file.name.split('.').pop() || '',
           status: 'parsing',
-        })
-        .select()
-        .single();
+        }),
+      });
 
-      if (insertError || !candidate) {
-        updateFileStatus(i, 'error', 0, insertError?.message || '创建记录失败');
+      if (!createRes.ok) {
+        const err = await createRes.json().catch(() => ({}));
+        updateFileStatus(i, 'error', 0, err.error || '创建记录失败');
         continue;
       }
+
+      const { candidate } = await createRes.json();
 
       updateFileStatus(i, 'parsing', 60);
 
@@ -130,10 +117,11 @@ export default function UploadPage() {
             ? '网络异常，请点击重试'
             : err.message || '解析失败';
         updateFileStatus(i, 'error', 0, msg, candidate.id);
-        await supabase
-          .from('candidates')
-          .update({ status: 'error', error_message: msg })
-          .eq('id', candidate.id);
+        await fetch(`/api/candidates/${candidate.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'error', error_message: msg }),
+        });
       } finally {
         clearTimeout(timeoutId);
       }
@@ -176,8 +164,6 @@ export default function UploadPage() {
     // Reset to pending and reprocess just this file
     updateFileStatus(index, 'pending', 0, undefined, f.candidateId);
     setProcessing(true);
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setProcessing(false); return; }
 
     updateFileStatus(index, 'uploading', 40);
     const controller = new AbortController();

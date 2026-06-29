@@ -1,0 +1,126 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── User (mapped to existing "profiles" table) ────────────────────────────
+
+model User {
+  id                String    @id @default(uuid())
+  email             String?   @unique
+  phone             String?   @unique
+  phone_verified    Boolean   @default(false)
+  password          String?
+  full_name         String?
+  avatar_url        String?
+  plan_tier         String    @default("free")
+  plan_expires_at   DateTime?
+  quota_used        Int       @default(0)
+  quota_reset_at    DateTime  @default(now())
+  bonus_quota       Int       @default(0)
+  email_verified    Boolean   @default(false)
+  referral_code     String?   @unique
+  referred_by       String?
+  stripe_customer_id String?  @unique
+  created_at        DateTime  @default(now())
+  updated_at        DateTime  @updatedAt
+
+  projects  Project[]
+  orders    Order[]
+
+  @@map("profiles")
+}
+
+// ─── Project ───────────────────────────────────────────────────────────────
+
+model Project {
+  id                   String   @id @default(uuid())
+  user_id              String
+  name                 String
+  description          String?
+  job_description      String?
+  jd_parsed            Json?
+  dimensions           Json     @default("[{\"key\":\"education\",\"label\":\"教育背景\"},{\"key\":\"experience\",\"label\":\"工作经验\"},{\"key\":\"skills\",\"label\":\"技能匹配\"},{\"key\":\"projects\",\"label\":\"项目经历\"},{\"key\":\"salary\",\"label\":\"薪资匹配\"},{\"key\":\"culture_fit\",\"label\":\"文化契合\"},{\"key\":\"certifications\",\"label\":\"证书资质\"},{\"key\":\"languages\",\"label\":\"语言能力\"}]")
+  dimension_weights    Json     @default("{\"education\":15,\"experience\":25,\"skills\":20,\"projects\":15,\"salary\":5,\"culture_fit\":10,\"certifications\":5,\"languages\":5}")
+  jd_enhanced          Boolean  @default(false)
+  jd_industry_insights String?
+  created_at           DateTime @default(now())
+  updated_at           DateTime @updatedAt
+
+  user       User        @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  candidates Candidate[]
+
+  @@index([user_id])
+  @@map("projects")
+}
+
+// ─── Candidate ─────────────────────────────────────────────────────────────
+
+model Candidate {
+  id               String   @id @default(uuid())
+  project_id       String
+  file_name        String
+  file_url         String
+  file_type        String
+  raw_text         String?
+  parsed_data      Json?
+  ai_scores        Json?
+  ai_score_reasons Json?
+  ai_summary       String?
+  highlights       String[] @default([])
+  research_data    Json?
+  status           String   @default("uploading")
+  error_message    String?
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  project Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@index([project_id])
+  @@map("candidates")
+}
+
+// ─── Order ─────────────────────────────────────────────────────────────────
+
+model Order {
+  id            String    @id @default(uuid())
+  user_id       String
+  out_trade_no  String    @unique
+  payjs_order_id String?
+  order_type    String    @default("plan")
+  plan_tier     String?
+  months        Int       @default(1)
+  total_fee     Int
+  quota_amount  Int?
+  status        String    @default("pending")
+  pay_type      String?
+  paid_at       DateTime?
+  created_at    DateTime  @default(now())
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([out_trade_no])
+  @@map("orders")
+}
+
+// ─── Comparison Snapshot ────────────────────────────────────────────────────
+
+model Comparison {
+  id                String   @id @default(uuid())
+  project_id        String
+  name              String
+  candidate_ids     String[]
+  weights_snapshot  Json
+  results_snapshot  Json
+  created_at        DateTime @default(now())
+
+  @@index([project_id])
+  @@map("comparisons")
+}

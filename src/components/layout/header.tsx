@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { createClient } from '@/lib/supabase/client';
+import { signOut } from 'next-auth/react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
@@ -23,10 +23,9 @@ interface HeaderProps {
 
 export function Header({ email, fullName }: HeaderProps) {
   const router = useRouter();
-  const supabase = createClient();
 
   async function handleSignOut() {
-    await supabase.auth.signOut();
+    await signOut({ redirect: false });
     toast.success('已退出登录');
     router.push('/login');
     router.refresh();

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { auth } from '@/lib/auth';
+import { db } from '@/lib/db';
 import { Sidebar } from '@/components/layout/sidebar';
 import { Header } from '@/components/layout/header';
 import { ChatWrapper } from '@/components/chat/chat-wrapper';
@@ -14,18 +15,16 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const session = await auth();
 
-  if (!user) {
+  if (!session?.user?.id) {
     redirect('/login');
   }
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', user.id)
-    .single();
+  const profile = await db.user.findUnique({
+    where: { id: session.user.id },
+    select: { full_name: true },
+  });
 
   return (
     <ChatWrapper>
@@ -33,7 +32,7 @@ export default async function DashboardLayout({
         <Sidebar />
         <div className="flex flex-1 flex-col overflow-hidden">
           <Header
-            email={user.email}
+            email={session.user.email ?? undefined}
             fullName={profile?.full_name ?? undefined}
           />
           <main className="flex-1 overflow-y-auto p-5 md:p-8">

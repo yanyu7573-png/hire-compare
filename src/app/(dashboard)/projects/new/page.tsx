@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -38,7 +37,6 @@ export default function NewProjectPage() {
 
   const router = useRouter();
   const pathname = usePathname();
-  const supabase = createClient();
   const { setPageContext, setOnAction } = useChatContext();
 
   // Push page context for AI chat
@@ -147,13 +145,6 @@ export default function NewProjectPage() {
     e.preventDefault();
     setLoading(true);
 
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      toast.error('请先登录');
-      setLoading(false);
-      return;
-    }
-
     let jdParsed = null;
     if (jobDescription.trim()) {
       setParsingJD(true);
@@ -173,32 +164,31 @@ export default function NewProjectPage() {
       setParsingJD(false);
     }
 
-    const insertData: Record<string, any> = {
-      user_id: user.id,
-      name,
-      description: description || null,
-      job_description: jobDescription || null,
-      jd_parsed: jdParsed,
-      dimensions,
-      dimension_weights: weights,
-      jd_enhanced: enhancedMode,
-      jd_industry_insights: enhancedMode ? industryInsights : null,
-    };
+    const res = await fetch('/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name,
+        description: description || null,
+        job_description: jobDescription || null,
+        jd_parsed: jdParsed,
+        dimensions,
+        dimension_weights: weights,
+        jd_enhanced: enhancedMode,
+        jd_industry_insights: enhancedMode ? industryInsights : null,
+      }),
+    });
 
-    const { data, error } = await supabase
-      .from('projects')
-      .insert(insertData)
-      .select()
-      .single();
-
-    if (error) {
-      toast.error('创建失败', { description: error.message });
+    if (!res.ok) {
+      const err = await res.json();
+      toast.error('创建失败', { description: err.error });
       setLoading(false);
       return;
     }
 
+    const data = await res.json();
     toast.success('项目创建成功');
-    router.push(`/projects/${data.id}`);
+    router.push(`/projects/${data.project.id}`);
   }
 
   return (

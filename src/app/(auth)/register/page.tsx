@@ -2,13 +2,12 @@
 
 import { useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { LogoIcon } from '@/components/logo';
 import { toast } from 'sonner';
-import { CheckCircle2, XCircle, Loader2, Eye, EyeOff } from 'lucide-react';
+import { CheckCircle2, XCircle, Loader2, Eye, EyeOff, MailCheck } from 'lucide-react';
 
 // ── Password strength ─────────────────────────────────────────────────────────
 function calcStrength(pwd: string): { score: number; label: string; color: string } {
@@ -26,10 +25,10 @@ function calcStrength(pwd: string): { score: number; label: string; color: strin
 // ── Email validation status ───────────────────────────────────────────────────
 type EmailStatus = 'idle' | 'checking' | 'valid' | 'invalid';
 const EMAIL_ERROR: Record<string, string> = {
-  invalid_format:  '邮箱格式不正确',
-  disposable:      '请勿使用临时邮箱',
-  no_mx:           '该邮箱域名无法接收邮件',
-  domain_not_found:'邮箱域名不存在',
+  invalid_format:   '邮箱格式不正确',
+  disposable:       '请勿使用临时邮箱',
+  no_mx:            '该邮箱域名无法接收邮件',
+  domain_not_found: '邮箱域名不存在',
 };
 
 export default function RegisterPage() {
@@ -38,12 +37,12 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('');
   const [showPwd, setShowPwd]   = useState(false);
   const [loading, setLoading]   = useState(false);
+  const [registered, setRegistered] = useState(false);
 
   const [emailStatus, setEmailStatus] = useState<EmailStatus>('idle');
   const [emailError, setEmailError]   = useState('');
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const supabase = createClient();
   const strength = calcStrength(password);
 
   // ── Real-time email validation (debounced 600 ms) ─────────────────────────
@@ -69,7 +68,7 @@ export default function RegisterPage() {
           setEmailError(EMAIL_ERROR[data.reason] || '邮箱无效');
         }
       } catch {
-        setEmailStatus('idle'); // network error — don't block user
+        setEmailStatus('idle');
       }
     }, 600);
   }, []);
@@ -89,21 +88,17 @@ export default function RegisterPage() {
     }
     setLoading(true);
 
-    const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: { data: { full_name: fullName.trim() } },
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.trim(), password, full_name: fullName.trim() }),
     });
 
+    const data = await res.json();
     setLoading(false);
 
-    if (error) {
-      // Duplicate email — Supabase may return this error
-      if (
-        error.message.toLowerCase().includes('already registered') ||
-        error.message.toLowerCase().includes('already exists') ||
-        error.status === 422
-      ) {
+    if (!res.ok) {
+      if (res.status === 409) {
         toast.error('该邮箱已注册', {
           description: (
             <span>
@@ -116,29 +111,47 @@ export default function RegisterPage() {
           duration: 6000,
         });
       } else {
-        toast.error('注册失败', { description: error.message });
+        toast.error('注册失败', { description: data.error });
       }
       return;
     }
 
-    // Supabase may silently "succeed" for duplicate emails (to prevent enumeration)
-    // In that case data.user is null — show same friendly hint
-    if (!data.user) {
-      toast.error('该邮箱已注册或等待验证', {
-        description: (
-          <span>
-            请直接{' '}
-            <a href="/login" className="underline font-medium">登录</a>
-            {' '}，或检查邮箱中的验证邮件
-          </span>
-        ) as any,
-        duration: 6000,
-      });
-      return;
-    }
+    setRegistered(true);
+  }
 
-    toast.success('注册成功！', { description: '请检查邮箱，点击验证链接后即可登录' });
-    window.location.href = '/login';
+  // ── Registered success screen ─────────────────────────────────────────────
+  if (registered) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#f8f9fb] px-4">
+        <div className="w-full max-w-sm text-center">
+          <Link href="/" className="inline-flex flex-col items-center gap-2 mb-8">
+            <LogoIcon className="h-10 w-10" />
+            <span className="text-lg font-bold tracking-tight text-gray-900">HireCompare</span>
+          </Link>
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 space-y-4">
+            <div className="flex justify-center">
+              <div className="h-14 w-14 rounded-full bg-blue-50 flex items-center justify-center">
+                <MailCheck className="h-7 w-7 text-blue-500" />
+              </div>
+            </div>
+            <h2 className="text-xl font-bold text-gray-900">请验证您的邮箱</h2>
+            <p className="text-sm text-gray-500">
+              验证邮件已发送至<br />
+              <span className="font-medium text-gray-700">{email}</span>
+            </p>
+            <p className="text-xs text-gray-400">
+              点击邮件中的链接即可完成验证并登录。<br />链接有效期 24 小时。
+            </p>
+          </div>
+          <p className="text-center text-sm text-gray-400 mt-6">
+            已有账号？{' '}
+            <Link href="/login" className="text-blue-500 hover:text-blue-600 font-medium">
+              立即登录
+            </Link>
+          </p>
+        </div>
+      </div>
+    );
   }
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -224,7 +237,6 @@ export default function RegisterPage() {
                 {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
-            {/* Strength bar */}
             {password.length > 0 && (
               <div className="space-y-1">
                 <div className="flex gap-1 h-1">

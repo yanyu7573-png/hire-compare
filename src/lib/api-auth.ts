@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { auth } from '@/lib/auth';
+import { db } from '@/lib/db';
 import { PLAN_LIMITS } from '@/lib/constants';
 import type { PlanTier } from '@/types';
 
@@ -8,10 +9,9 @@ import type { PlanTier } from '@/types';
  * Returns null + error response if auth fails.
  */
 export async function requireAuth() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const session = await auth();
 
-  if (!user) {
+  if (!session?.user?.id) {
     return {
       user: null,
       tier: 'free' as PlanTier,
@@ -19,19 +19,19 @@ export async function requireAuth() {
     };
   }
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('plan_tier, plan_expires_at')
-    .eq('id', user.id)
-    .single();
+  const profile = await db.user.findUnique({
+    where: { id: session.user.id },
+    select: { id: true, email: true, plan_tier: true, plan_expires_at: true },
+  });
 
   const rawTier = (profile?.plan_tier || 'free') as PlanTier;
-  const isExpired = rawTier !== 'free' && profile?.plan_expires_at
-    ? new Date(profile.plan_expires_at) < new Date()
-    : false;
-  const tier = isExpired ? 'free' as PlanTier : rawTier;
+  const isExpired =
+    rawTier !== 'free' && profile?.plan_expires_at
+      ? new Date(profile.plan_expires_at) < new Date()
+      : false;
+  const tier = isExpired ? ('free' as PlanTier) : rawTier;
 
-  return { user, tier, error: null };
+  return { user: session.user, tier, error: null };
 }
 
 /**
@@ -43,10 +43,7 @@ export function requirePlanFeature(
 ): NextResponse | null {
   const limits = PLAN_LIMITS[tier];
   if (!limits[feature]) {
-    return NextResponse.json(
-      { error: `此功能需要升级套餐` },
-      { status: 403 }
-    );
+    return NextResponse.json({ error: `此功能需要升级套餐` }, { status: 403 });
   }
   return null;
 }

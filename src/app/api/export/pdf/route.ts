@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { requireAuth } from '@/lib/api-auth';
+import { db } from '@/lib/db';
 import { generateComparisonPDF } from '@/lib/export/pdf';
 import { DEFAULT_DIMENSIONS, PLAN_LIMITS } from '@/lib/constants';
-import type { Candidate, DimensionWeights, PlanTier } from '@/types';
-import { requireAuth } from '@/lib/api-auth';
+import type { Candidate, DimensionWeights } from '@/types';
 
 export async function POST(request: NextRequest) {
   try {
-    const { tier, error: authError } = await requireAuth();
+    const { user, tier, error: authError } = await requireAuth();
     if (authError) return authError;
 
     if (!PLAN_LIMITS[tier].export) {
@@ -16,21 +16,28 @@ export async function POST(request: NextRequest) {
 
     const { projectId, weights } = await request.json();
 
-    const admin = createAdminClient();
-    const [{ data: project }, { data: candidates }] = await Promise.all([
-      admin.from('projects').select('name, dimensions').eq('id', projectId).single(),
-      admin.from('candidates').select('*').eq('project_id', projectId).eq('status', 'ready'),
+    const [project, candidates] = await Promise.all([
+      db.project.findUnique({
+        where: { id: projectId },
+        select: { name: true, dimensions: true, user_id: true },
+      }),
+      db.candidate.findMany({
+        where: { project_id: projectId, status: 'ready' },
+      }),
     ]);
 
-    if (!project || !candidates) {
-      return NextResponse.json({ error: '数据不存在' }, { status: 404 });
+    if (!project) {
+      return NextResponse.json({ error: '项目不存在' }, { status: 404 });
+    }
+    if (project.user_id !== user!.id) {
+      return NextResponse.json({ error: '无权操作' }, { status: 403 });
     }
 
-    const dimensions = project.dimensions || DEFAULT_DIMENSIONS;
+    const dimensions = (project.dimensions as any) || DEFAULT_DIMENSIONS;
 
     const pdfBuffer = generateComparisonPDF(
       project.name,
-      candidates as Candidate[],
+      candidates as unknown as Candidate[],
       weights as DimensionWeights,
       dimensions
     );

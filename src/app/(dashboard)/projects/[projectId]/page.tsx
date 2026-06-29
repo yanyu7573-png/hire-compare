@@ -3,7 +3,6 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -45,7 +44,6 @@ export default function ProjectDetailPage() {
   const [project, setProject] = useState<Project | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [loading, setLoading] = useState(true);
-  const supabase = createClient();
   const { setPageContext, setOnAction, toggleChat, openWithHint } = useChatContext();
   const { canJdEnhance, canChat } = usePlanCheck();
 
@@ -97,12 +95,12 @@ export default function ProjectDetailPage() {
 
   const loadData = useCallback(async () => {
     const [projectRes, candidatesRes] = await Promise.all([
-      supabase.from('projects').select('*').eq('id', projectId).single(),
-      supabase.from('candidates').select('*').eq('project_id', projectId).order('created_at'),
+      fetch(`/api/projects/${projectId}`).then((r) => r.json()),
+      fetch(`/api/candidates?projectId=${projectId}`).then((r) => r.json()),
     ]);
-    const p = projectRes.data as Project | null;
+    const p = projectRes.project as Project | null;
     setProject(p);
-    setCandidates((candidatesRes.data as Candidate[]) || []);
+    setCandidates((candidatesRes.candidates as Candidate[]) || []);
     if (p) {
       setEnhancedMode(p.jd_enhanced || false);
       setIndustryInsights(p.jd_industry_insights || '');
@@ -110,7 +108,7 @@ export default function ProjectDetailPage() {
       setWeights(p.dimension_weights || DEFAULT_WEIGHTS);
     }
     setLoading(false);
-  }, [projectId, supabase]);
+  }, [projectId]);
 
   useEffect(() => {
     loadData();
@@ -132,14 +130,12 @@ export default function ProjectDetailPage() {
           await loadData();
           return;
         }
-        const { data } = await supabase
-          .from('candidates')
-          .select('*')
-          .eq('project_id', projectId)
-          .order('created_at');
-        if (data) {
-          setCandidates(data as Candidate[]);
-          const stillPending = (data as Candidate[]).some(
+        const res = await fetch(`/api/candidates?projectId=${projectId}`);
+        const json = await res.json();
+        if (json.candidates) {
+          const data = json.candidates as Candidate[];
+          setCandidates(data);
+          const stillPending = data.some(
             (c) => c.status === 'parsing' || c.status === 'scoring'
           );
           if (!stillPending && pollRef.current) {
@@ -162,7 +158,7 @@ export default function ProjectDetailPage() {
         pollRef.current = null;
       }
     };
-  }, [candidates, projectId, supabase]);
+  }, [candidates, projectId, loadData]);
 
   // Push page context for AI chat
   useEffect(() => {
@@ -255,11 +251,12 @@ export default function ProjectDetailPage() {
   // Project name/description inline edit
   async function handleSaveName() {
     if (!project || !editName.trim()) return;
-    const { error } = await supabase
-      .from('projects')
-      .update({ name: editName.trim() })
-      .eq('id', project.id);
-    if (error) {
+    const res = await fetch(`/api/projects/${project.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: editName.trim() }),
+    });
+    if (!res.ok) {
       toast.error('保存失败');
     } else {
       setProject({ ...project, name: editName.trim() });
@@ -270,11 +267,12 @@ export default function ProjectDetailPage() {
 
   async function handleSaveDesc() {
     if (!project) return;
-    const { error } = await supabase
-      .from('projects')
-      .update({ description: editDesc.trim() || null })
-      .eq('id', project.id);
-    if (error) {
+    const res = await fetch(`/api/projects/${project.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ description: editDesc.trim() || null }),
+    });
+    if (!res.ok) {
       toast.error('保存失败');
     } else {
       setProject({ ...project, description: editDesc.trim() || null });
@@ -287,8 +285,8 @@ export default function ProjectDetailPage() {
   async function handleDeleteProject() {
     if (!project) return;
     setDeletingProject(true);
-    const { error } = await supabase.from('projects').delete().eq('id', project.id);
-    if (error) {
+    const res = await fetch(`/api/projects/${project.id}`, { method: 'DELETE' });
+    if (!res.ok) {
       toast.error('删除失败');
       setDeletingProject(false);
     } else {
@@ -300,8 +298,8 @@ export default function ProjectDetailPage() {
   // Delete candidate with AlertDialog
   async function handleDeleteCandidate() {
     if (!confirmDeleteId) return;
-    const { error } = await supabase.from('candidates').delete().eq('id', confirmDeleteId);
-    if (error) {
+    const res = await fetch(`/api/candidates/${confirmDeleteId}`, { method: 'DELETE' });
+    if (!res.ok) {
       toast.error('删除失败');
     } else {
       setCandidates((prev) => prev.filter((c) => c.id !== confirmDeleteId));
@@ -321,13 +319,7 @@ export default function ProjectDetailPage() {
       });
       if (res.ok) {
         toast.success('重试成功');
-        // Refresh candidates
-        const { data } = await supabase
-          .from('candidates')
-          .select('*')
-          .eq('project_id', projectId)
-          .order('created_at');
-        if (data) setCandidates(data as Candidate[]);
+        await loadData();
       } else {
         const err = await res.json();
         toast.error('重试失败: ' + (err.error || ''));
@@ -370,12 +362,7 @@ export default function ProjectDetailPage() {
         }
       }
       // Refresh from DB after all done
-      const { data } = await supabase
-        .from('candidates')
-        .select('*')
-        .eq('project_id', projectId)
-        .order('created_at');
-      if (data) setCandidates(data as Candidate[]);
+      await loadData();
       if (failCount > 0) {
         toast.warning(`${successCount} 位成功，${failCount} 位评分失败`);
       } else {
@@ -498,12 +485,15 @@ export default function ProjectDetailPage() {
         dimension_weights: weights,
       };
 
-      const { error } = await supabase
-        .from('projects')
-        .update(updateData)
-        .eq('id', project.id);
-
-      if (error) throw error;
+      const saveRes = await fetch(`/api/projects/${project.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updateData),
+      });
+      if (!saveRes.ok) {
+        const err = await saveRes.json();
+        throw new Error(err.error || '保存失败');
+      }
 
       setProject({
         ...project,

@@ -28,7 +28,7 @@ const features = [
   {
     icon: Zap,
     title: 'AI 评分',
-    description: '基于Claude AI的智能评分系统，结合职位描述精准匹配候选人能力',
+    description: '基于通义千问大模型的智能评分系统，结合职位描述精准匹配候选人能力',
     gradient: 'from-sky-400 to-blue-500',
   },
   {
@@ -106,7 +106,7 @@ const faqs = [
   },
   {
     q: 'AI 评分的准确性如何？',
-    a: '我们使用 Anthropic Claude AI 进行简历解析和评分，准确率在 95% 以上。AI 会综合考虑候选人的教育背景、工作经历、技能匹配度等多个维度，结合您的职位描述进行精准评估。',
+    a: '我们使用阿里云通义千问大模型进行简历解析和评分，AI 会综合考虑候选人的教育背景、工作经历、技能匹配度等多个维度，结合您的职位描述进行精准评估。',
   },
   {
     q: '免费版有什么限制？',
@@ -114,15 +114,19 @@ const faqs = [
   },
   {
     q: '数据安全如何保障？',
-    a: '所有数据采用 SSL 加密传输，存储在 Supabase 安全数据库中，采用行级安全策略（RLS）确保数据隔离。简历文件仅用于为您提供分析服务，不会与第三方共享。',
+    a: '所有数据采用 SSL 加密传输，存储在阿里云中国大陆数据中心，符合《个人信息保护法》（PIPL）相关要求。简历文件仅用于为您提供分析服务，不会与第三方共享。',
+  },
+  {
+    q: '支持哪些付款方式？',
+    a: '支持微信支付和支付宝，均可扫码完成支付，无需绑定银行卡。',
   },
   {
     q: '可以随时取消订阅吗？',
     a: '是的，所有付费套餐均支持随时取消。取消后您仍可使用当前计费周期内的所有付费功能，到期后自动降级为免费版。',
   },
   {
-    q: '如何联系技术支持？',
-    a: '您可以通过 support@hirecompare.com 联系我们的技术支持团队。专业版和企业版用户享有优先支持服务，企业版用户还可获得专属技术顾问。',
+    q: '与北森、Moka 等 ATS 有什么区别？',
+    a: 'HireCompare 专注于 AI 驱动的简历对比评分，5 分钟即可上手，无需漫长的企业级部署和培训。特别适合初创公司、猎头和 HR 独立完成批量简历筛选场景，价格透明按月付费，无隐性费用。',
   },
 ];
 
@@ -180,7 +184,12 @@ export default function LandingPage() {
               </Button>
             </Link>
           </div>
-          <p className="mt-4 text-sm text-gray-400">无需信用卡 &middot; 免费 10 个候选人额度</p>
+          <p className="mt-4 text-sm text-gray-400">无需信用卡 &middot; 免费 10 个候选人额度 &middot; 支持微信/支付宝</p>
+          <div className="mt-6 flex items-center justify-center gap-4 flex-wrap">
+            {['🇨🇳 国内大模型驱动', '🔒 数据存储中国大陆', '📱 手机号一键登录', '💳 微信/支付宝支付'].map((item) => (
+              <span key={item} className="text-xs text-gray-400 bg-white border border-gray-100 rounded-full px-3 py-1 shadow-sm">{item}</span>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -229,6 +238,44 @@ export default function LandingPage() {
                 <p className="text-sm text-gray-500 leading-relaxed">{s.desc}</p>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Competitive Comparison */}
+      <section className="py-16 px-6 bg-gradient-to-b from-blue-50/40 to-transparent">
+        <div className="max-w-3xl mx-auto">
+          <p className="text-sm font-semibold text-blue-600 text-center mb-3 tracking-wide">对比传统工具</p>
+          <h2 className="text-2xl font-bold text-center mb-10 text-gray-900">为什么选择 HireCompare？</h2>
+          <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-gray-100">
+                  <th className="text-left py-3 px-4 text-gray-500 font-medium w-1/3">功能</th>
+                  <th className="py-3 px-4 text-center font-semibold text-blue-600">HireCompare</th>
+                  <th className="py-3 px-4 text-center text-gray-400 font-medium">北森 / Moka</th>
+                  <th className="py-3 px-4 text-center text-gray-400 font-medium">Excel 手工</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  ['上手时间', '< 5 分钟', '数周培训', '即时（但低效）'],
+                  ['AI 评分', '✅ 自动', '❌ 无', '❌ 无'],
+                  ['多维度对比', '✅ 可视化', '⚠️ 基础', '❌ 手动'],
+                  ['价格', '从 ¥0 起', '数万/年', '免费但耗时'],
+                  ['手机号登录', '✅', '✅', '—'],
+                  ['微信/支付宝', '✅', '⚠️ 企业对公', '—'],
+                  ['数据合规', '✅ PIPL', '✅', '⚠️ 本地风险'],
+                ].map(([feature, hc, bei, excel]) => (
+                  <tr key={feature} className="border-b border-gray-50 last:border-0 hover:bg-gray-50/50">
+                    <td className="py-3 px-4 text-gray-700 font-medium">{feature}</td>
+                    <td className="py-3 px-4 text-center text-green-600 font-medium">{hc}</td>
+                    <td className="py-3 px-4 text-center text-gray-400">{bei}</td>
+                    <td className="py-3 px-4 text-center text-gray-400">{excel}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       </section>
@@ -400,8 +447,12 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="border-t border-gray-100 pt-6">
-            <p className="text-sm text-gray-400 text-center">&copy; 2026 HireCompare. All rights reserved.</p>
+          <div className="border-t border-gray-100 pt-6 flex flex-col md:flex-row items-center justify-between gap-2">
+            <p className="text-sm text-gray-400">&copy; 2026 HireCompare. All rights reserved.</p>
+            <p className="text-xs text-gray-300">
+              {/* 上线后替换为真实备案号 */}
+              沪ICP备XXXXXXXX号 &nbsp;|&nbsp; 沪公网安备XXXXXXXX号
+            </p>
           </div>
         </div>
       </footer>

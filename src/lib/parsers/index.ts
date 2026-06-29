@@ -30,30 +30,28 @@ async function extractFromPDF(buffer: Buffer): Promise<string> {
     // fall through to Claude fallback
   }
 
-  // Fallback: send PDF directly to Claude (handles image-based or complex PDFs)
-  return extractFromPDFViaClaude(buffer);
+  // Fallback: send PDF to DashScope vision model (for image-based PDFs)
+  return extractFromPDFViaDashScope(buffer);
 }
 
-async function extractFromPDFViaClaude(buffer: Buffer): Promise<string> {
-  const Anthropic = (await import('@anthropic-ai/sdk')).default;
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
+async function extractFromPDFViaDashScope(buffer: Buffer): Promise<string> {
+  const OpenAI = (await import('openai')).default;
+  const ai = new OpenAI({
+    apiKey: process.env.DASHSCOPE_API_KEY!,
+    baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+  });
 
   const base64 = buffer.toString('base64');
 
-  const message = await client.messages.create({
-    model: 'claude-haiku-4-5-20251001',
-    max_tokens: 4096,
+  const response = await ai.chat.completions.create({
+    model: 'qwen-vl-max',
     messages: [
       {
         role: 'user',
         content: [
           {
-            type: 'document',
-            source: {
-              type: 'base64',
-              media_type: 'application/pdf',
-              data: base64,
-            },
+            type: 'image_url',
+            image_url: { url: `data:application/pdf;base64,${base64}` },
           } as any,
           {
             type: 'text',
@@ -64,8 +62,7 @@ async function extractFromPDFViaClaude(buffer: Buffer): Promise<string> {
     ],
   });
 
-  const text = message.content[0].type === 'text' ? message.content[0].text : '';
-  return text.trim();
+  return response.choices[0]?.message?.content?.trim() || '';
 }
 
 async function extractFromWord(buffer: Buffer): Promise<string> {

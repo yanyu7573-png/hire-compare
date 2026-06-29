@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getClaudeClient } from '@/lib/claude/client';
+import { ai, MODELS } from '@/lib/ai/client';
 import { PARSE_JD_PROMPT } from '@/lib/claude/prompts';
 import { requireAuth } from '@/lib/api-auth';
 import { extractAndParseJSON } from '@/lib/utils';
@@ -11,18 +11,14 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { action, text } = body;
 
-    const claude = getClaudeClient();
-
     if (action === 'parse_jd') {
-      const message = await claude.messages.create({
-        model: 'claude-sonnet-4-5-20250929',
+      const response = await ai.chat.completions.create({
+        model: MODELS.primary,
         max_tokens: 2048,
-        messages: [
-          { role: 'user', content: PARSE_JD_PROMPT + text },
-        ],
+        messages: [{ role: 'user', content: PARSE_JD_PROMPT + text }],
       });
 
-      const responseText = message.content[0].type === 'text' ? message.content[0].text : '';
+      const responseText = response.choices[0]?.message?.content || '';
       const parsed = extractAndParseJSON(responseText);
       if (!parsed) {
         throw new Error('解析失败');
