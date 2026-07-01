@@ -14,7 +14,7 @@ import { Loader2, MailCheck, Smartphone, Mail } from 'lucide-react';
 type Tab = 'email' | 'phone';
 
 export default function LoginPage() {
-  const [tab, setTab]           = useState<Tab>('phone');
+  const [tab, setTab]           = useState<Tab>('email');
   const [email, setEmail]       = useState('');
   const [password, setPassword] = useState('');
   const [phone, setPhone]       = useState('');

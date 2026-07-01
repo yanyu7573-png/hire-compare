@@ -42,7 +42,11 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
         );
         if (!isValid) return null;
 
-        if (!user.email_verified) throw new EmailNotVerified();
+        // 邮箱验证开关：默认关闭（任何人注册后可直接登录）。
+        // 想重新开启验证，把环境变量 REQUIRE_EMAIL_VERIFICATION 设为 'true' 即可。
+        if (process.env.REQUIRE_EMAIL_VERIFICATION === 'true' && !user.email_verified) {
+          throw new EmailNotVerified();
+        }
 
         return { id: user.id, email: user.email ?? '', name: user.full_name };
       },
