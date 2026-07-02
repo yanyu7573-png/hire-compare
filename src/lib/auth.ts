@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { db } from './db';
 import { verifyCode } from './sms-store';
 import crypto from 'crypto';
+import { authConfig } from './auth.config';
 
 class EmailNotVerified extends CredentialsSignin {
   code = 'EMAIL_NOT_VERIFIED';
@@ -18,7 +19,7 @@ function generateReferralCode(): string {
 }
 
 export const { auth, handlers, signIn, signOut } = NextAuth({
-  session: { strategy: 'jwt' },
+  ...authConfig,
   providers: [
     // ── Email + password login ────────────────────────────────────────────
     Credentials({

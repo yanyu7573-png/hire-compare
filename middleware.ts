@@ -1,5 +1,10 @@
-import { auth } from '@/lib/auth';
+import NextAuth from 'next-auth';
+import { authConfig } from '@/lib/auth.config';
 import { NextResponse } from 'next/server';
+
+// 中间件专用的轻量实例：只读 JWT 判断登录状态，不含数据库/加密等重依赖，
+// 保证 Edge 中间件打包体积在 1MB 限制内。
+const { auth } = NextAuth(authConfig);
 
 export default auth((req) => {
   const isLoggedIn = !!req.auth;
