@@ -11,8 +11,9 @@ HireCompare —— 一个 AI 驱动的**简历 / 候选人对比工具**。用�
 
 - **双人共创**,两人各用各自的 Claude 账号,各自电脑开发。
 - 走 **GitHub PR 流程**:每人在自己分支开发 → push → 提 Pull Request → 互相 review → 合并到 `main`。
-- 不要直接往 `main` 推代码,统一走 PR。
+- **不要直接往 `main` 推代码,统一走分支 + PR。** 详细日常流程见 [[COLLABORATION.md]]。
 - GitHub 仓库:`github.com/yanyu7573-png/hire-compare`
+- 数据库:两人共用同一个 Neon 云库(`.env.local` 已配好),本地开发无需 Docker。
 
 ## 技术栈
 
