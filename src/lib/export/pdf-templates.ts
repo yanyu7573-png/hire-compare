@@ -115,9 +115,10 @@ function toolbar(subtitle: string): string {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
         关闭
       </button>
+      <span style="font-size:12px;color:#6b7280;margin-right:10px;">提示：打印时「目标」选择『存储为 PDF』即可保存</span>
       <button class="btn btn-primary" onclick="window.print()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-        下载 PDF
+        打印 / 存为 PDF
       </button>
     </div>
   </div>`;

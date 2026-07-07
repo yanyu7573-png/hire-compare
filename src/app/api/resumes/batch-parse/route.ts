@@ -79,6 +79,13 @@ export async function POST(request: NextRequest) {
             },
           });
           results.push({ id: candidate.id, success: true });
+        } else {
+          // 评分结果解析失败：标记 error 并可重试，避免卡在 scoring 状态
+          await db.candidate.update({
+            where: { id: candidate.id },
+            data: { status: 'error', error_message: 'AI 评分失败，请点击重试' },
+          });
+          results.push({ id: candidate.id, success: false, error: 'AI 评分结果解析失败' });
         }
       } catch (err: any) {
         await db.candidate.update({

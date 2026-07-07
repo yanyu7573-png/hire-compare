@@ -121,6 +121,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // 若该项目有 JD（本应打分）却没拿到分数，说明评分失败，
+    // 标记为 error 让用户能看到并重试，而不是静默置为 ready 后从对比中消失
+    const scoringFailed = !!project?.job_description && !aiScores;
+
     // Update candidate with all parsed data
     await db.candidate.update({
       where: { id: candidateId },
@@ -130,7 +134,8 @@ export async function POST(request: NextRequest) {
         ai_score_reasons: aiScoreReasons,
         ai_summary: aiSummary,
         highlights,
-        status: 'ready',
+        status: scoringFailed ? 'error' : 'ready',
+        error_message: scoringFailed ? 'AI 评分失败，请点击重试' : null,
       },
     });
 

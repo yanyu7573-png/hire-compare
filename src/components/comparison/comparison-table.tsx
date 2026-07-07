@@ -167,7 +167,7 @@ export function ComparisonTable({ candidates, weights, dimensions, projectId }: 
                           <ScoreBadge score={score} isHighest={isHighest} />
                         </div>
                         {reason && (
-                          <p className="text-xs text-gray-500 max-w-[180px] mx-auto line-clamp-2">
+                          <p title={reason} className="text-xs text-gray-500 max-w-[180px] mx-auto line-clamp-2 cursor-help">
                             {reason}
                           </p>
                         )}
@@ -208,18 +208,18 @@ export function ComparisonTable({ candidates, weights, dimensions, projectId }: 
                         {pros && (
                           <div>
                             <span className="text-[10px] font-semibold text-green-600 uppercase tracking-wide">优点</span>
-                            <p className="text-xs text-gray-600 mt-0.5 line-clamp-3">{pros}</p>
+                            <p title={pros} className="text-xs text-gray-600 mt-0.5 line-clamp-3 cursor-help">{pros}</p>
                           </div>
                         )}
                         {cons && (
                           <div>
                             <span className="text-[10px] font-semibold text-red-500 uppercase tracking-wide">不足</span>
-                            <p className="text-xs text-gray-500 mt-0.5 line-clamp-3">{cons}</p>
+                            <p title={cons} className="text-xs text-gray-500 mt-0.5 line-clamp-3 cursor-help">{cons}</p>
                           </div>
                         )}
                       </div>
                     ) : (
-                      <p className="text-xs text-gray-600 max-w-[200px] line-clamp-3">
+                      <p title={summary} className="text-xs text-gray-600 max-w-[200px] line-clamp-3 cursor-help">
                         {summary || '暂无评语'}
                       </p>
                     )}
