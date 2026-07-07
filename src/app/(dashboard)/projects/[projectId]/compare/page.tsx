@@ -26,6 +26,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
 import { useChatContext } from '@/components/chat/chat-context';
 import { usePlanCheck } from '@/hooks/use-plan-check';
 
@@ -40,6 +47,7 @@ export default function ComparePage() {
   const [scoring, setScoring] = useState(false);
   const [scoreProgress, setScoreProgress] = useState<{ current: number; total: number } | null>(null);
   const [snapshots, setSnapshots] = useState<Comparison[]>([]);
+  const [viewingSnapshot, setViewingSnapshot] = useState<Comparison | null>(null);
   const [savingSnapshot, setSavingSnapshot] = useState(false);
   const { setPageContext, setOnAction } = useChatContext();
   const { canExport } = usePlanCheck();
@@ -177,8 +185,14 @@ export default function ComparePage() {
   }
 
   function loadSnapshot(snapshot: Comparison) {
+    // 只读查看：展示快照保存时冻结的对比结果，不改动当前的实时对比
+    setViewingSnapshot(snapshot);
+  }
+
+  function applySnapshotWeights(snapshot: Comparison) {
     setWeights(snapshot.weights_snapshot);
-    toast.success(`已加载快照: ${snapshot.name}`);
+    setViewingSnapshot(null);
+    toast.success('已将该快照的权重应用到当前对比');
   }
 
   async function rescoreAll() {
@@ -257,14 +271,18 @@ export default function ComparePage() {
       }
     }
 
-    const printWindow = window.open('', '_blank');
+    // 用 Blob URL 打开真实文档（而非 about:blank + document.write），
+    // 这样窗口有正确的 <title>，避免 Safari 打印后变成 "untitled"
+    const blob = new Blob([html], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const printWindow = window.open(url, '_blank');
     if (!printWindow) {
+      URL.revokeObjectURL(url);
       toast.error('浏览器阻止了弹窗，请允许弹窗后重试');
       return;
     }
-    printWindow.document.write(html);
-    printWindow.document.close();
-    toast.success('已打开报告预览');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast.success('已打开报告预览，点「打印 / 存为 PDF」后目标选择『存储为 PDF』');
   }
 
   async function handleExport(format: 'pdf' | 'excel') {
@@ -438,6 +456,69 @@ export default function ComparePage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* 快照只读查看弹窗 */}
+      {viewingSnapshot && (
+        <Dialog open={!!viewingSnapshot} onOpenChange={(o) => !o && setViewingSnapshot(null)}>
+          <DialogContent className="max-w-4xl max-h-[85vh] overflow-auto">
+            <DialogHeader>
+              <DialogTitle>{viewingSnapshot.name}</DialogTitle>
+              <DialogDescription>
+                {(viewingSnapshot as any).created_at
+                  ? `保存于 ${new Date((viewingSnapshot as any).created_at).toLocaleString('zh-CN')} · `
+                  : ''}
+                只读历史快照
+              </DialogDescription>
+            </DialogHeader>
+
+            {/* 当时使用的权重 */}
+            <div className="text-xs text-gray-500 flex flex-wrap gap-x-3 gap-y-1">
+              {dimensions.map((d) => (
+                <span key={d.key}>
+                  {d.label}: {(viewingSnapshot.weights_snapshot as any)?.[d.key] ?? 0}
+                </span>
+              ))}
+            </div>
+
+            {/* 冻结的对比结果 */}
+            <div className="overflow-auto">
+              <table className="w-full text-sm border-collapse">
+                <thead>
+                  <tr className="border-b text-left text-gray-500">
+                    <th className="py-2 pr-3">排名</th>
+                    <th className="py-2 pr-3">候选人</th>
+                    <th className="py-2 pr-3">综合分</th>
+                    {dimensions.map((d) => (
+                      <th key={d.key} className="py-2 pr-3 whitespace-nowrap">{d.label}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {(viewingSnapshot.results_snapshot as ComparisonResult[])?.map((r) => (
+                    <tr key={r.candidate_id} className="border-b">
+                      <td className="py-2 pr-3">{r.rank}</td>
+                      <td className="py-2 pr-3 font-medium">{r.candidate_name}</td>
+                      <td className="py-2 pr-3 font-semibold text-blue-600">{r.weighted_total}</td>
+                      {dimensions.map((d) => (
+                        <td key={d.key} className="py-2 pr-3">{(r.scores as any)?.[d.key] ?? '-'}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" size="sm" onClick={() => setViewingSnapshot(null)}>
+                关闭
+              </Button>
+              <Button size="sm" onClick={() => applySnapshotWeights(viewingSnapshot)}>
+                应用此权重到当前对比
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }
