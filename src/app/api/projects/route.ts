@@ -29,7 +29,16 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { name, description } = body;
+    const {
+      name,
+      description,
+      job_description,
+      jd_parsed,
+      dimensions,
+      dimension_weights,
+      jd_enhanced,
+      jd_industry_insights,
+    } = body;
 
     if (!name?.trim()) {
       return NextResponse.json({ error: '项目名称不能为空' }, { status: 400 });
@@ -40,6 +49,13 @@ export async function POST(request: NextRequest) {
         user_id: session.user.id,
         name: name.trim(),
         description: description?.trim() || null,
+        job_description: job_description?.trim() || null,
+        jd_industry_insights: jd_industry_insights ?? null,
+        // 以下字段前端未传时，交给 schema 默认值处理
+        ...(jd_parsed !== undefined ? { jd_parsed } : {}),
+        ...(dimensions !== undefined ? { dimensions } : {}),
+        ...(dimension_weights !== undefined ? { dimension_weights } : {}),
+        ...(jd_enhanced !== undefined ? { jd_enhanced } : {}),
       },
     });
 

@@ -669,10 +669,10 @@ export default function ProjectDetailPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle className="text-base">职位描述</CardTitle>
-            {!editingJD && project.job_description && (
+            {!editingJD && (
               <Button variant="ghost" size="sm" onClick={startEditJD}>
                 <Pencil className="h-4 w-4 mr-1" />
-                编辑
+                {project.job_description ? '编辑' : '手动输入'}
               </Button>
             )}
           </div>

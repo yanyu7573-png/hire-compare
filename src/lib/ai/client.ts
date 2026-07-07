@@ -21,9 +21,10 @@ export const ai = new Proxy({} as OpenAI, {
 });
 
 // 模型映射：claude-sonnet → qwen-max, claude-haiku → qwen-turbo
+// 可通过环境变量覆盖（不同账号开通的模型不同，如 qwen-max-latest 需单独授权）
 export const MODELS = {
-  primary: 'qwen-max',
-  fast: 'qwen-turbo',
+  primary: process.env.QWEN_PRIMARY_MODEL || 'qwen-max',
+  fast: process.env.QWEN_FAST_MODEL || 'qwen-turbo',
   // 带联网搜索的版本
-  search: 'qwen-max-latest',
+  search: process.env.QWEN_SEARCH_MODEL || 'qwen-max-latest',
 } as const;
