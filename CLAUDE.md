@@ -15,6 +15,15 @@ HireCompare —— 一个 AI 驱动的**简历 / 候选人对比工具**。用�
 - GitHub 仓库:`github.com/yanyu7573-png/hire-compare`
 - 数据库:两人共用同一个 Neon 云库(`.env.local` 已配好),本地开发无需 Docker。
 
+## 当前状态(2026-07)
+
+- **已上线**:`https://hire-compare.vercel.app`(Vercel 自动部署,`main` 分支一更新就自动上线)。
+- **数据库**:Neon 云 PostgreSQL,线上和两人本地**共用同一个库**(连接地址在各自 `.env.local`)。
+- **注册登录已开放**:任何人可注册,注册后直接登录。邮箱验证默认关闭,由环境变量 `REQUIRE_EMAIL_VERIFICATION=true` 可重新开启。手机号登录代码保留但未启用(需阿里云短信)。
+- **仓库为 public**,`main` 已开启分支保护:**禁止直接 push,必须走 PR + 1 人审查**。
+- **AI 未接通**:通义千问 `DASHSCOPE_API_KEY` 仍是占位符,AI 功能暂不可用(前端/其他功能正常)。
+- **待办**:有一个搁置的 PR/分支 `fix/add-phone-referral-migration`(补 profiles 字段),因字段在云库已存在,需改成幂等再合并。
+
 ## 技术栈
 
 - **框架**:Next.js 16 (App Router) + React 19 + TypeScript
